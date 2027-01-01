@@ -77,6 +77,22 @@ abstract final class Fa {
     return '${digits(jd)} ${_jalaliMonths[jm - 1]}$year، $time';
   }
 
+  /// e.g. «جمعه ۱۲ دی ۱۴۰۵» for today (or [t] when given).
+  static String todayLabel([DateTime? t]) {
+    final now = t ?? DateTime.now();
+    const weekdays = [
+      'دوشنبه',
+      'سه‌شنبه',
+      'چهارشنبه',
+      'پنجشنبه',
+      'جمعه',
+      'شنبه',
+      'یکشنبه',
+    ];
+    final (jy, jm, jd) = jalali(now);
+    return '${weekdays[now.weekday - 1]} ${digits(jd)} ${_jalaliMonths[jm - 1]} ${digits(jy)}';
+  }
+
   static String fileSize(int bytes) {
     if (bytes < 1024) return '${digits(bytes)} بایت';
     if (bytes < 1024 * 1024) {

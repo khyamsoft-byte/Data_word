@@ -13,11 +13,12 @@ import '../export/docx_codec.dart';
 import '../library/library_cubit.dart';
 import '../settings/settings_cubit.dart';
 import '../templates/document_templates.dart';
+import 'recent_docs.dart';
 
-enum _RecentFilter { all, today, week }
-
-enum _RecentSort { newest, oldest, name }
-
+/// Home / dashboard. Minimal professional direction: compact header with
+/// today's Jalali date, a compact emerald dictation hero, continue-last
+/// card, quick templates, searchable recents in Amir's alternating
+/// gray/dark card style, and a floating action capsule at the bottom.
 class HomePage extends StatefulWidget {
   const HomePage({super.key});
 
@@ -26,34 +27,16 @@ class HomePage extends StatefulWidget {
 }
 
 class _HomePageState extends State<HomePage> {
-  _RecentFilter _filter = _RecentFilter.all;
-  _RecentSort _sort = _RecentSort.newest;
+  RecentFilter _filter = RecentFilter.all;
+  RecentSort _sort = RecentSort.newest;
+  String _query = '';
+  final _searchController = TextEditingController();
+  final _animatedIds = <String>{};
 
-  bool _matchesFilter(WordDocumentModel doc) {
-    final now = DateTime.now();
-    return switch (_filter) {
-      _RecentFilter.all => true,
-      _RecentFilter.today =>
-        doc.updatedAt.year == now.year &&
-            doc.updatedAt.month == now.month &&
-            doc.updatedAt.day == now.day,
-      _RecentFilter.week => doc.updatedAt.isAfter(
-        now.subtract(const Duration(days: 7)),
-      ),
-    };
-  }
-
-  List<WordDocumentModel> _visibleDocs(List<WordDocumentModel> docs) {
-    final visible = docs.where(_matchesFilter).toList();
-    switch (_sort) {
-      case _RecentSort.newest:
-        visible.sort((a, b) => b.updatedAt.compareTo(a.updatedAt));
-      case _RecentSort.oldest:
-        visible.sort((a, b) => a.updatedAt.compareTo(b.updatedAt));
-      case _RecentSort.name:
-        visible.sort((a, b) => a.title.compareTo(b.title));
-    }
-    return visible;
+  @override
+  void dispose() {
+    _searchController.dispose();
+    super.dispose();
   }
 
   Future<void> _openEditor(
@@ -125,273 +108,394 @@ class _HomePageState extends State<HomePage> {
         .showSnackBar(SnackBar(content: Text(message)));
   }
 
+  void _clearSearch() {
+    _searchController.clear();
+    setState(() => _query = '');
+  }
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final isDark = theme.brightness == Brightness.dark;
     return Scaffold(
       body: SafeArea(
-        child: CustomScrollView(
-          slivers: [
-            SliverToBoxAdapter(
-              child: Padding(
-                padding: const EdgeInsets.fromLTRB(20, 18, 20, 4),
-                child: Row(
-                  children: [
-                    Container(
-                      width: 46,
-                      height: 46,
-                      decoration: BoxDecoration(
-                        color: AppColors.emerald,
-                        borderRadius: BorderRadius.circular(14),
-                      ),
-                      child: const HugeIcon(
-                        icon: HugeIcons.strokeRoundedDoc01,
-                        color: AppColors.onEmerald,
-                        size: 25,
+        bottom: false,
+        child: Stack(
+          children: [
+            CustomScrollView(
+              slivers: [
+                SliverToBoxAdapter(child: _header(context, isDark)),
+                SliverToBoxAdapter(
+                  child: Padding(
+                    padding: const EdgeInsets.fromLTRB(16, 4, 16, 0),
+                    child: Text(
+                      'سلام، امروز چه چیزی دیکته می‌کنید؟',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: theme.textTheme.bodyMedium?.copyWith(
+                        color: theme.colorScheme.onSurfaceVariant,
                       ),
                     ),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            'دیتا ورد',
-                            style: theme.textTheme.headlineSmall?.copyWith(
-                              fontWeight: FontWeight.w800,
-                              color: isDark
-                                  ? AppColors.onEmerald
-                                  : AppColors.emerald,
-                            ),
-                          ),
-                          Text(
-                            'سلام، امروز چه چیزی دیکته می‌کنید؟',
-                            style: theme.textTheme.bodyMedium?.copyWith(
-                              color: theme.colorScheme.onSurfaceVariant,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                    IconButton(
-                      tooltip: isDark ? 'تم روشن' : 'تم تیره',
-                      onPressed: () =>
-                          context.read<SettingsCubit>().toggleDark(!isDark),
-                      icon: HugeIcon(
-                        icon: isDark
-                            ? HugeIcons.strokeRoundedSun01
-                            : HugeIcons.strokeRoundedMoon01,
-                        color: theme.colorScheme.onSurface,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-            SliverToBoxAdapter(
-              child: Padding(
-                padding: const EdgeInsets.fromLTRB(20, 16, 20, 0),
-                child: _VoiceHero(onStart: () => _voiceDocument(context)),
-              ),
-            ),
-            SliverToBoxAdapter(
-              child: Padding(
-                padding: const EdgeInsets.fromLTRB(20, 14, 20, 0),
-                child: Row(
-                  children: [
-                    Expanded(
-                      child: _SecondaryAction(
-                        icon: HugeIcons.strokeRoundedFileAdd,
-                        title: 'سند جدید',
-                        subtitle: 'صفحه خالی A4',
-                        onTap: () => _newDocument(context),
-                      ),
-                    ),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: _SecondaryAction(
-                        icon: HugeIcons.strokeRoundedFolderOpen,
-                        title: 'بازکردن Word',
-                        subtitle: 'فایل docx.',
-                        onTap: () => _openWordFile(context),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-            SliverToBoxAdapter(
-              child: Padding(
-                padding: const EdgeInsets.fromLTRB(20, 24, 20, 10),
-                child: Text(
-                  'قالب‌های سریع',
-                  style: theme.textTheme.titleMedium?.copyWith(
-                    fontWeight: FontWeight.w800,
-                    color: isDark ? AppColors.onEmerald : AppColors.emerald,
                   ),
                 ),
-              ),
-            ),
-            SliverToBoxAdapter(
-              child: SizedBox(
-                height: 46,
-                child: ListView.separated(
-                  scrollDirection: Axis.horizontal,
-                  padding: const EdgeInsets.symmetric(horizontal: 20),
-                  itemCount: documentTemplates.length,
-                  separatorBuilder: (_, _) => const SizedBox(width: 10),
-                  itemBuilder: (context, i) {
-                    final template = documentTemplates[i];
-                    return _TemplateChip(
-                      template: template,
-                      onTap: () => _fromTemplate(context, template),
+                SliverToBoxAdapter(
+                  child: Padding(
+                    padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
+                    child: _VoiceHero(onStart: () => _voiceDocument(context)),
+                  ),
+                ),
+                // Continue-last-document (only when a real document exists).
+                BlocBuilder<LibraryCubit, LibraryState>(
+                  builder: (context, state) {
+                    final latest = state.status == LibraryStatus.ready
+                        ? latestDoc(state.documents)
+                        : null;
+                    if (latest == null) {
+                      return const SliverToBoxAdapter(
+                        child: SizedBox(height: 0),
+                      );
+                    }
+                    return SliverToBoxAdapter(
+                      child: Padding(
+                        padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
+                        child: _ContinueCard(
+                          doc: latest,
+                          onTap: () => _openEditor(context, latest),
+                        ),
+                      ),
                     );
                   },
                 ),
+                SliverToBoxAdapter(
+                  child: Padding(
+                    padding: const EdgeInsets.fromLTRB(16, 20, 16, 8),
+                    child: _sectionTitle(context, 'قالب‌های سریع'),
+                  ),
+                ),
+                SliverToBoxAdapter(child: _templatesRow(context)),
+                SliverToBoxAdapter(
+                  child: Padding(
+                    padding: const EdgeInsets.fromLTRB(16, 20, 16, 8),
+                    child: Row(
+                      children: [
+                        Expanded(child: _sectionTitle(context, 'اسناد اخیر')),
+                        _SortButton(
+                          sort: _sort,
+                          onChanged: (v) => setState(() => _sort = v),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+                SliverToBoxAdapter(
+                  child: Padding(
+                    padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
+                    child: _SearchField(
+                      controller: _searchController,
+                      query: _query,
+                      onChanged: (v) => setState(() => _query = v),
+                      onClear: _clearSearch,
+                    ),
+                  ),
+                ),
+                BlocBuilder<LibraryCubit, LibraryState>(
+                  builder: (context, state) => _recentsSliver(context, state),
+                ),
+                // Clearance so content never hides under the floating bar.
+                const SliverToBoxAdapter(child: SizedBox(height: 116)),
+              ],
+            ),
+            Positioned(
+              left: 16,
+              right: 16,
+              bottom: 12 + MediaQuery.paddingOf(context).bottom,
+              child: _FloatingActions(
+                onNew: () => _newDocument(context),
+                onVoice: () => _voiceDocument(context),
+                onOpen: () => _openWordFile(context),
               ),
             ),
-            SliverToBoxAdapter(
-              child: Padding(
-                padding: const EdgeInsets.fromLTRB(20, 24, 20, 12),
-                child: Text(
-                  'اسناد اخیر',
-                  style: theme.textTheme.titleMedium?.copyWith(
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _sectionTitle(BuildContext context, String title) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    return Text(
+      title,
+      style: Theme.of(context).textTheme.titleMedium?.copyWith(
+        fontWeight: FontWeight.w800,
+        color: isDark ? AppColors.onEmerald : AppColors.emerald,
+      ),
+    );
+  }
+
+  Widget _header(BuildContext context, bool isDark) {
+    final theme = Theme.of(context);
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
+      child: Row(
+        children: [
+          Container(
+            width: 40,
+            height: 40,
+            decoration: BoxDecoration(
+              color: AppColors.emerald,
+              borderRadius: BorderRadius.circular(12),
+            ),
+            child: const HugeIcon(
+              icon: HugeIcons.strokeRoundedDoc01,
+              color: AppColors.onEmerald,
+              size: 22,
+            ),
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  'دیتا ورد',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: theme.textTheme.titleLarge?.copyWith(
                     fontWeight: FontWeight.w800,
                     color: isDark ? AppColors.onEmerald : AppColors.emerald,
                   ),
                 ),
+                Text(
+                  Fa.todayLabel(),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: theme.textTheme.bodySmall?.copyWith(
+                    color: theme.colorScheme.onSurfaceVariant,
+                  ),
+                ),
+              ],
+            ),
+          ),
+          Semantics(
+            button: true,
+            label: isDark ? 'تم روشن' : 'تم تیره',
+            child: Material(
+              color: isDark ? AppColors.darkSurface : const Color(0xFFECECE9),
+              shape: const CircleBorder(),
+              child: InkWell(
+                customBorder: const CircleBorder(),
+                onTap: () => context.read<SettingsCubit>().toggleDark(!isDark),
+                child: SizedBox(
+                  width: 48,
+                  height: 48,
+                  child: Center(
+                    child: HugeIcon(
+                      icon: isDark
+                          ? HugeIcons.strokeRoundedSun01
+                          : HugeIcons.strokeRoundedMoon01,
+                      size: 21,
+                      color: theme.colorScheme.onSurface,
+                    ),
+                  ),
+                ),
               ),
             ),
-            BlocBuilder<LibraryCubit, LibraryState>(
-              builder: (context, state) {
-                if (state.status == LibraryStatus.loading) {
-                  return const SliverToBoxAdapter(
-                    child: Padding(
-                      padding: EdgeInsets.all(32),
-                      child: Center(child: CircularProgressIndicator()),
-                    ),
-                  );
-                }
-                if (state.status == LibraryStatus.error) {
-                  return SliverToBoxAdapter(
-                    child: _EmptyState(
-                      icon: HugeIcons.strokeRoundedCancelCircle,
-                      message: state.errorMessage ?? 'خطایی رخ داد.',
-                      actionLabel: 'تلاش دوباره',
-                      onAction: () => context.read<LibraryCubit>().load(),
-                    ),
-                  );
-                }
-                if (state.documents.isEmpty) {
-                  return SliverToBoxAdapter(
-                    child: _EmptyState(
-                      icon: HugeIcons.strokeRoundedNote01,
-                      message: 'هنوز سندی ندارید.\nبا تایپ صوتی، یک قالب سریع یا سند جدید شروع کنید.',
-                      actionLabel: 'شروع تایپ صوتی',
-                      onAction: () => _voiceDocument(context),
-                    ),
-                  );
-                }
-                final now = DateTime.now();
-                int countFor(_RecentFilter f) => state.documents.where((d) {
-                  return switch (f) {
-                    _RecentFilter.all => true,
-                    _RecentFilter.today =>
-                      d.updatedAt.year == now.year &&
-                          d.updatedAt.month == now.month &&
-                          d.updatedAt.day == now.day,
-                    _RecentFilter.week => d.updatedAt.isAfter(
-                      now.subtract(const Duration(days: 7)),
-                    ),
-                  };
-                }).length;
-                final visible = _visibleDocs(state.documents);
-                return SliverMainAxisGroup(
-                  slivers: [
-                    SliverToBoxAdapter(
-                      child: Padding(
-                        padding: const EdgeInsets.fromLTRB(20, 0, 20, 12),
-                        child: Wrap(
-                          spacing: 8,
-                          runSpacing: 8,
-                          children: [
-                            _FilterChip(
-                              label:
-                                  'همه (${Fa.digits(countFor(_RecentFilter.all))})',
-                              selected: _filter == _RecentFilter.all,
-                              onTap: () =>
-                                  setState(() => _filter = _RecentFilter.all),
-                            ),
-                            _FilterChip(
-                              label:
-                                  'امروز (${Fa.digits(countFor(_RecentFilter.today))})',
-                              selected: _filter == _RecentFilter.today,
-                              onTap: () =>
-                                  setState(() => _filter = _RecentFilter.today),
-                            ),
-                            _FilterChip(
-                              label:
-                                  'این هفته (${Fa.digits(countFor(_RecentFilter.week))})',
-                              selected: _filter == _RecentFilter.week,
-                              onTap: () =>
-                                  setState(() => _filter = _RecentFilter.week),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ),
-                    SliverToBoxAdapter(
-                      child: Padding(
-                        padding: const EdgeInsets.fromLTRB(20, 0, 20, 14),
-                        child: Row(
-                          children: [
-                            _NewDocCapsule(onTap: () => _newDocument(context)),
-                            const Spacer(),
-                            _SortButton(
-                              sort: _sort,
-                              onChanged: (v) => setState(() => _sort = v),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ),
-                    if (visible.isEmpty)
-                      SliverToBoxAdapter(
-                        child: _EmptyState(
-                          icon: HugeIcons.strokeRoundedNote01,
-                          message: 'در این بازه سندی نیست.',
-                          actionLabel: 'نمایش همه اسناد',
-                          onAction: () =>
-                              setState(() => _filter = _RecentFilter.all),
-                        ),
-                      )
-                    else
-                      SliverList.builder(
-                        itemCount: visible.length,
-                        itemBuilder: (context, i) {
-                          final doc = visible[i];
-                          return Padding(
-                            padding: const EdgeInsets.fromLTRB(20, 0, 20, 14),
-                            child: _RecentCard(
-                              doc: doc,
-                              dark: i.isOdd,
-                              onTap: () => _openEditor(context, doc),
-                              onRename: () => _rename(context, doc),
-                              onDelete: () =>
-                                  context.read<LibraryCubit>().delete(doc.id),
-                            ),
-                          );
-                        },
-                      ),
-                  ],
-                );
-              },
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _templatesRow(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final fade = isDark ? AppColors.darkBackground : AppColors.cream;
+    return SizedBox(
+      height: 96,
+      child: Stack(
+        children: [
+          ListView.separated(
+            scrollDirection: Axis.horizontal,
+            padding: const EdgeInsets.symmetric(horizontal: 16),
+            itemCount: documentTemplates.length,
+            separatorBuilder: (_, _) => const SizedBox(width: 12),
+            itemBuilder: (context, i) {
+              final template = documentTemplates[i];
+              return _TemplateCard(
+                template: template,
+                onTap: () => _fromTemplate(context, template),
+              );
+            },
+          ),
+          // Soft fade on the trailing (left, RTL) edge.
+          Positioned(
+            left: 0,
+            top: 0,
+            bottom: 0,
+            width: 28,
+            child: IgnorePointer(
+              child: DecoratedBox(
+                decoration: BoxDecoration(
+                  gradient: LinearGradient(
+                    begin: Alignment.centerLeft,
+                    end: Alignment.centerRight,
+                    colors: [fade, fade.withValues(alpha: 0)],
+                  ),
+                ),
+              ),
             ),
-            const SliverToBoxAdapter(child: SizedBox(height: 28)),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _recentsSliver(BuildContext context, LibraryState state) {
+    if (state.status == LibraryStatus.loading) {
+      return const SliverToBoxAdapter(
+        child: Padding(
+          padding: EdgeInsets.symmetric(horizontal: 16),
+          child: Column(
+            children: [
+              _SkeletonCard(),
+              SizedBox(height: 12),
+              _SkeletonCard(dark: true),
+            ],
+          ),
+        ),
+      );
+    }
+    if (state.status == LibraryStatus.error) {
+      return SliverToBoxAdapter(
+        child: _EmptyState(
+          icon: HugeIcons.strokeRoundedCancelCircle,
+          message: state.errorMessage ?? 'خطایی رخ داد.',
+          actions: [
+            _EmptyAction(
+              label: 'تلاش دوباره',
+              icon: HugeIcons.strokeRoundedRefresh,
+              primary: true,
+              onTap: () => context.read<LibraryCubit>().load(),
+            ),
           ],
         ),
-      ),
+      );
+    }
+    if (state.documents.isEmpty) {
+      return SliverToBoxAdapter(
+        child: _EmptyState(
+          icon: HugeIcons.strokeRoundedNote01,
+          message: 'هنوز سندی ندارید.\nبا یکی از این راه‌ها شروع کنید:',
+          actions: [
+            _EmptyAction(
+              label: 'دیکته کن',
+              icon: HugeIcons.strokeRoundedMic01,
+              primary: true,
+              onTap: () => _voiceDocument(context),
+            ),
+            _EmptyAction(
+              label: 'سند خالی',
+              icon: HugeIcons.strokeRoundedFileAdd,
+              onTap: () => _newDocument(context),
+            ),
+            _EmptyAction(
+              label: 'فایل Word',
+              icon: HugeIcons.strokeRoundedFolderOpen,
+              onTap: () => _openWordFile(context),
+            ),
+          ],
+        ),
+      );
+    }
+    final now = DateTime.now();
+    int countFor(RecentFilter f) =>
+        state.documents.where((d) => docMatchesFilter(d, f, now)).length;
+    final visible = visibleDocs(
+      state.documents,
+      query: _query,
+      filter: _filter,
+      sort: _sort,
+      now: now,
+    );
+    final searching = _query.trim().isNotEmpty;
+    return SliverMainAxisGroup(
+      slivers: [
+        SliverToBoxAdapter(
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
+            child: Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: [
+                _FilterChip(
+                  label: 'همه (${Fa.digits(countFor(RecentFilter.all))})',
+                  selected: _filter == RecentFilter.all,
+                  onTap: () => setState(() => _filter = RecentFilter.all),
+                ),
+                _FilterChip(
+                  label: 'امروز (${Fa.digits(countFor(RecentFilter.today))})',
+                  selected: _filter == RecentFilter.today,
+                  onTap: () => setState(() => _filter = RecentFilter.today),
+                ),
+                _FilterChip(
+                  label: 'این هفته (${Fa.digits(countFor(RecentFilter.week))})',
+                  selected: _filter == RecentFilter.week,
+                  onTap: () => setState(() => _filter = RecentFilter.week),
+                ),
+              ],
+            ),
+          ),
+        ),
+        if (visible.isEmpty)
+          SliverToBoxAdapter(
+            child: searching
+                ? _EmptyState(
+                    icon: HugeIcons.strokeRoundedSearch01,
+                    message: 'نتیجه‌ای برای «${_query.trim()}» پیدا نشد.',
+                    actions: [
+                      _EmptyAction(
+                        label: 'پاک‌کردن جست‌وجو',
+                        icon: HugeIcons.strokeRoundedCancel01,
+                        primary: true,
+                        onTap: _clearSearch,
+                      ),
+                    ],
+                  )
+                : _EmptyState(
+                    icon: HugeIcons.strokeRoundedNote01,
+                    message: 'در این بازه سندی نیست.',
+                    actions: [
+                      _EmptyAction(
+                        label: 'نمایش همه اسناد',
+                        icon: HugeIcons.strokeRoundedDoc01,
+                        primary: true,
+                        onTap: () => setState(() => _filter = RecentFilter.all),
+                      ),
+                    ],
+                  ),
+          )
+        else
+          SliverList.builder(
+            itemCount: visible.length,
+            itemBuilder: (context, i) {
+              final doc = visible[i];
+              final animate = _animatedIds.add(doc.id);
+              return Padding(
+                padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
+                child: _StaggerIn(
+                  index: i,
+                  animate: animate,
+                  child: _RecentCard(
+                    doc: doc,
+                    dark: i.isOdd,
+                    onTap: () => _openEditor(context, doc),
+                    onRename: () => _rename(context, doc),
+                    onDelete: () => context.read<LibraryCubit>().delete(doc.id),
+                  ),
+                ),
+              );
+            },
+          ),
+      ],
     );
   }
 
@@ -420,7 +524,7 @@ class _HomePageState extends State<HomePage> {
   }
 }
 
-/// Emerald dictation hero — the product's main action.
+/// Compact emerald dictation hero — still the product's main action.
 class _VoiceHero extends StatelessWidget {
   const _VoiceHero({required this.onStart});
 
@@ -432,14 +536,14 @@ class _VoiceHero extends StatelessWidget {
     final gold = isDark ? AppColors.goldDark : AppColors.goldLight;
     return Material(
       color: AppColors.emerald,
-      borderRadius: BorderRadius.circular(26),
+      borderRadius: BorderRadius.circular(24),
       child: InkWell(
-        borderRadius: BorderRadius.circular(26),
+        borderRadius: BorderRadius.circular(24),
         onTap: onStart,
         child: Container(
-          padding: const EdgeInsets.fromLTRB(20, 20, 20, 16),
+          padding: const EdgeInsets.fromLTRB(16, 16, 16, 12),
           decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(26),
+            borderRadius: BorderRadius.circular(24),
             border: Border.all(color: gold.withValues(alpha: 0.55)),
             gradient: const LinearGradient(
               begin: Alignment.topRight,
@@ -460,23 +564,26 @@ class _VoiceHero extends StatelessWidget {
                           'تایپ صوتی',
                           style: TextStyle(
                             fontFamily: 'Vazirmatn',
-                            fontSize: 26,
+                            fontSize: 22,
                             fontWeight: FontWeight.w800,
                             color: AppColors.onEmerald,
                           ),
                         ),
-                        const SizedBox(height: 6),
+                        const SizedBox(height: 4),
                         Text(
                           'صحبت کنید، متن آماده تحویل بگیرید',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
                           style: TextStyle(
                             fontFamily: 'Vazirmatn',
-                            fontSize: 14,
-                            height: 1.7,
+                            fontSize: 13,
+                            height: 1.6,
                             color: AppColors.onEmerald.withValues(alpha: 0.85),
                           ),
                         ),
-                        const SizedBox(height: 14),
+                        const SizedBox(height: 12),
                         Container(
+                          constraints: const BoxConstraints(minHeight: 40),
                           padding: const EdgeInsets.symmetric(
                             horizontal: 16,
                             vertical: 8,
@@ -510,10 +617,10 @@ class _VoiceHero extends StatelessWidget {
                       ],
                     ),
                   ),
-                  const SizedBox(width: 16),
+                  const SizedBox(width: 12),
                   Container(
-                    width: 86,
-                    height: 86,
+                    width: 68,
+                    height: 68,
                     decoration: BoxDecoration(
                       shape: BoxShape.circle,
                       color: AppColors.emerald,
@@ -521,7 +628,7 @@ class _VoiceHero extends StatelessWidget {
                       boxShadow: [
                         BoxShadow(
                           color: gold.withValues(alpha: 0.35),
-                          blurRadius: 22,
+                          blurRadius: 18,
                           spreadRadius: 2,
                         ),
                       ],
@@ -529,15 +636,15 @@ class _VoiceHero extends StatelessWidget {
                     child: const HugeIcon(
                       icon: HugeIcons.strokeRoundedMic01,
                       color: AppColors.onEmerald,
-                      size: 38,
+                      size: 30,
                     ),
                   ),
                 ],
               ),
-              const SizedBox(height: 14),
+              const SizedBox(height: 8),
               // Light decorative waveform: static bars, no animation cost.
               SizedBox(
-                height: 26,
+                height: 18,
                 child: CustomPaint(
                   painter: _WaveformPainter(
                     color: gold.withValues(alpha: 0.75),
@@ -619,17 +726,11 @@ class _WaveformPainter extends CustomPainter {
   bool shouldRepaint(_WaveformPainter old) => old.color != color;
 }
 
-class _SecondaryAction extends StatelessWidget {
-  const _SecondaryAction({
-    required this.icon,
-    required this.title,
-    required this.subtitle,
-    required this.onTap,
-  });
+/// «ادامه آخرین سند» — opens the most recently edited real document.
+class _ContinueCard extends StatelessWidget {
+  const _ContinueCard({required this.doc, required this.onTap});
 
-  final List<List<dynamic>> icon;
-  final String title;
-  final String subtitle;
+  final WordDocumentModel doc;
   final VoidCallback onTap;
 
   @override
@@ -638,44 +739,75 @@ class _SecondaryAction extends StatelessWidget {
     final isDark = theme.brightness == Brightness.dark;
     return Material(
       color: isDark ? AppColors.darkSurface : Colors.white,
-      borderRadius: BorderRadius.circular(18),
+      borderRadius: BorderRadius.circular(20),
       child: InkWell(
-        borderRadius: BorderRadius.circular(18),
+        borderRadius: BorderRadius.circular(20),
         onTap: onTap,
         child: Container(
-          padding: const EdgeInsets.symmetric(vertical: 14, horizontal: 14),
+          constraints: const BoxConstraints(minHeight: 64),
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
           decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(18),
+            borderRadius: BorderRadius.circular(20),
             border: Border.all(
               color: (isDark ? AppColors.goldDark : AppColors.goldLight)
-                  .withValues(alpha: 0.35),
+                  .withValues(alpha: 0.4),
             ),
           ),
           child: Row(
             children: [
-              HugeIcon(
-                icon: icon,
-                color: isDark ? AppColors.goldDark : AppColors.emerald,
-                size: 26,
+              Container(
+                width: 44,
+                height: 44,
+                decoration: const BoxDecoration(
+                  color: AppColors.emerald,
+                  shape: BoxShape.circle,
+                ),
+                child: const Center(
+                  child: HugeIcon(
+                    icon: HugeIcons.strokeRoundedPlay,
+                    color: AppColors.onEmerald,
+                    size: 20,
+                  ),
+                ),
               ),
-              const SizedBox(width: 10),
+              const SizedBox(width: 12),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      title,
-                      style: const TextStyle(fontWeight: FontWeight.w700),
+                      'ادامه آخرین سند',
+                      style: theme.textTheme.bodySmall?.copyWith(
+                        color: theme.colorScheme.onSurfaceVariant,
+                        fontWeight: FontWeight.w600,
+                      ),
                     ),
                     Text(
-                      subtitle,
-                      style: TextStyle(
-                        fontSize: 12,
+                      doc.title,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        fontFamily: 'Vazirmatn',
+                        fontSize: 15,
+                        fontWeight: FontWeight.w800,
+                      ),
+                    ),
+                    Text(
+                      'آخرین ویرایش • ${Fa.dateTimeLabel(doc.updatedAt)}',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: theme.textTheme.bodySmall?.copyWith(
                         color: theme.colorScheme.onSurfaceVariant,
                       ),
                     ),
                   ],
                 ),
+              ),
+              const SizedBox(width: 8),
+              HugeIcon(
+                icon: HugeIcons.strokeRoundedArrowLeft01,
+                size: 20,
+                color: isDark ? AppColors.goldDark : AppColors.emerald,
               ),
             ],
           ),
@@ -685,8 +817,8 @@ class _SecondaryAction extends StatelessWidget {
   }
 }
 
-class _TemplateChip extends StatelessWidget {
-  const _TemplateChip({required this.template, required this.onTap});
+class _TemplateCard extends StatelessWidget {
+  const _TemplateCard({required this.template, required this.onTap});
 
   final DocumentTemplate template;
   final VoidCallback onTap;
@@ -699,41 +831,154 @@ class _TemplateChip extends StatelessWidget {
     _ => HugeIcons.strokeRoundedDoc01,
   };
 
+  String get _subtitle => switch (template.id) {
+    'official-letter' => 'نامه رسمی با شماره و تاریخ',
+    'meeting-minutes' => 'مصوبات و پیگیری جلسه',
+    'contract' => 'ماده‌ها و تعهدهای طرفین',
+    'resume' => 'سوابق کاری و مهارت‌ها',
+    _ => template.subtitle,
+  };
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final isDark = theme.brightness == Brightness.dark;
     return Material(
       color: isDark ? AppColors.darkSurface : Colors.white,
-      borderRadius: BorderRadius.circular(999),
+      borderRadius: BorderRadius.circular(20),
       child: InkWell(
-        borderRadius: BorderRadius.circular(999),
+        borderRadius: BorderRadius.circular(20),
         onTap: onTap,
         child: Container(
-          padding: const EdgeInsets.symmetric(horizontal: 16),
+          width: 156,
+          padding: const EdgeInsets.all(12),
           decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(999),
+            borderRadius: BorderRadius.circular(20),
             border: Border.all(
               color: (isDark ? AppColors.goldDark : AppColors.goldLight)
-                  .withValues(alpha: 0.45),
+                  .withValues(alpha: 0.4),
             ),
           ),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              HugeIcon(
-                icon: _icon,
-                size: 20,
-                color: isDark ? AppColors.goldDark : AppColors.emerald,
+              Container(
+                width: 40,
+                height: 40,
+                decoration: BoxDecoration(
+                  color: isDark ? AppColors.emerald : const Color(0xFFE4EFE9),
+                  shape: BoxShape.circle,
+                ),
+                child: Center(
+                  child: HugeIcon(
+                    icon: _icon,
+                    size: 20,
+                    color: isDark ? AppColors.onEmerald : AppColors.emerald,
+                  ),
+                ),
               ),
-              const SizedBox(width: 8),
+              const SizedBox(height: 8),
               Text(
                 template.title,
-                style: const TextStyle(fontWeight: FontWeight.w700),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(
+                  fontFamily: 'Vazirmatn',
+                  fontSize: 14,
+                  fontWeight: FontWeight.w800,
+                ),
+              ),
+              Text(
+                _subtitle,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: theme.textTheme.bodySmall?.copyWith(
+                  color: theme.colorScheme.onSurfaceVariant,
+                ),
               ),
             ],
           ),
         ),
+      ),
+    );
+  }
+}
+
+/// Soft capsule search over document titles and body text.
+class _SearchField extends StatelessWidget {
+  const _SearchField({
+    required this.controller,
+    required this.query,
+    required this.onChanged,
+    required this.onClear,
+  });
+
+  final TextEditingController controller;
+  final String query;
+  final ValueChanged<String> onChanged;
+  final VoidCallback onClear;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final isDark = theme.brightness == Brightness.dark;
+    return Container(
+      constraints: const BoxConstraints(minHeight: 52),
+      decoration: BoxDecoration(
+        color: isDark ? AppColors.darkSurface : Colors.white,
+        borderRadius: BorderRadius.circular(999),
+        border: Border.all(
+          color: (isDark ? AppColors.goldDark : AppColors.goldLight).withValues(
+            alpha: 0.35,
+          ),
+        ),
+      ),
+      child: Row(
+        children: [
+          const SizedBox(width: 16),
+          HugeIcon(
+            icon: HugeIcons.strokeRoundedSearch01,
+            size: 20,
+            color: theme.colorScheme.onSurfaceVariant,
+          ),
+          const SizedBox(width: 8),
+          Expanded(
+            child: TextField(
+              controller: controller,
+              onChanged: onChanged,
+              textInputAction: TextInputAction.search,
+              decoration: InputDecoration(
+                hintText: 'جست‌وجو در عنوان و متن سندها…',
+                hintStyle: TextStyle(
+                  fontFamily: 'Vazirmatn',
+                  fontSize: 13.5,
+                  color: theme.colorScheme.onSurfaceVariant,
+                ),
+                border: InputBorder.none,
+                isDense: true,
+                contentPadding: const EdgeInsets.symmetric(vertical: 14),
+              ),
+              style: const TextStyle(fontFamily: 'Vazirmatn', fontSize: 14),
+            ),
+          ),
+          if (query.isNotEmpty)
+            Semantics(
+              button: true,
+              label: 'پاک‌کردن جست‌وجو',
+              child: IconButton(
+                tooltip: 'پاک‌کردن جست‌وجو',
+                onPressed: onClear,
+                icon: HugeIcon(
+                  icon: HugeIcons.strokeRoundedCancel01,
+                  size: 20,
+                  color: theme.colorScheme.onSurfaceVariant,
+                ),
+              ),
+            )
+          else
+            const SizedBox(width: 12),
+        ],
       ),
     );
   }
@@ -753,85 +998,42 @@ class _FilterChip extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    return Material(
-      color: selected
-          ? AppColors.emerald
-          : (isDark ? AppColors.darkSurface : Colors.white),
-      borderRadius: BorderRadius.circular(999),
-      child: InkWell(
+    return Semantics(
+      button: true,
+      selected: selected,
+      label: label,
+      child: Material(
+        color: selected
+            ? AppColors.emerald
+            : (isDark ? AppColors.darkSurface : Colors.white),
         borderRadius: BorderRadius.circular(999),
-        onTap: onTap,
-        child: Container(
-          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 9),
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(999),
-            border: Border.all(
-              color: selected
-                  ? AppColors.emerald
-                  : (isDark
-                        ? AppColors.goldDark.withValues(alpha: 0.4)
-                        : const Color(0xFFD8D5C9)),
-            ),
-          ),
-          child: Text(
-            label,
-            style: TextStyle(
-              fontFamily: 'Vazirmatn',
-              fontSize: 13,
-              fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
-              color: selected
-                  ? AppColors.onEmerald
-                  : Theme.of(context).colorScheme.onSurface,
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-class _NewDocCapsule extends StatelessWidget {
-  const _NewDocCapsule({required this.onTap});
-
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    return Material(
-      color: isDark ? AppColors.darkSurface : Colors.white,
-      borderRadius: BorderRadius.circular(999),
-      child: InkWell(
-        borderRadius: BorderRadius.circular(999),
-        onTap: onTap,
-        child: Container(
-          padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 11),
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(999),
-            border: Border.all(
-              color: isDark
-                  ? AppColors.goldDark.withValues(alpha: 0.4)
-                  : const Color(0xFFD8D5C9),
-            ),
-          ),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              HugeIcon(
-                icon: HugeIcons.strokeRoundedPencilEdit01,
-                size: 19,
-                color: isDark ? AppColors.goldDark : AppColors.emerald,
+        child: InkWell(
+          borderRadius: BorderRadius.circular(999),
+          onTap: onTap,
+          child: Container(
+            constraints: const BoxConstraints(minHeight: 40),
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 9),
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(999),
+              border: Border.all(
+                color: selected
+                    ? AppColors.emerald
+                    : (isDark
+                          ? AppColors.goldDark.withValues(alpha: 0.4)
+                          : const Color(0xFFD8D5C9)),
               ),
-              const SizedBox(width: 8),
-              const Text(
-                'سند جدید',
-                style: TextStyle(
-                  fontFamily: 'Vazirmatn',
-                  fontSize: 13.5,
-                  fontWeight: FontWeight.w700,
-                ),
+            ),
+            child: Text(
+              label,
+              style: TextStyle(
+                fontFamily: 'Vazirmatn',
+                fontSize: 13,
+                fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
+                color: selected
+                    ? AppColors.onEmerald
+                    : Theme.of(context).colorScheme.onSurface,
               ),
-            ],
+            ),
           ),
         ),
       ),
@@ -842,33 +1044,37 @@ class _NewDocCapsule extends StatelessWidget {
 class _SortButton extends StatelessWidget {
   const _SortButton({required this.sort, required this.onChanged});
 
-  final _RecentSort sort;
-  final ValueChanged<_RecentSort> onChanged;
+  final RecentSort sort;
+  final ValueChanged<RecentSort> onChanged;
 
   @override
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    return PopupMenuButton<_RecentSort>(
-      tooltip: 'مرتب‌سازی',
-      initialValue: sort,
-      onSelected: onChanged,
-      itemBuilder: (_) => const [
-        PopupMenuItem(value: _RecentSort.newest, child: Text('جدیدترین')),
-        PopupMenuItem(value: _RecentSort.oldest, child: Text('قدیمی‌ترین')),
-        PopupMenuItem(value: _RecentSort.name, child: Text('نام سند')),
-      ],
-      child: Container(
-        width: 46,
-        height: 46,
-        decoration: BoxDecoration(
-          color: isDark ? AppColors.darkSurface : const Color(0xFFECECE9),
-          shape: BoxShape.circle,
-        ),
-        child: Center(
-          child: HugeIcon(
-            icon: HugeIcons.strokeRoundedSorting01,
-            size: 21,
-            color: Theme.of(context).colorScheme.onSurface,
+    return Semantics(
+      button: true,
+      label: 'مرتب‌سازی اسناد',
+      child: PopupMenuButton<RecentSort>(
+        tooltip: 'مرتب‌سازی',
+        initialValue: sort,
+        onSelected: onChanged,
+        itemBuilder: (_) => const [
+          PopupMenuItem(value: RecentSort.newest, child: Text('جدیدترین')),
+          PopupMenuItem(value: RecentSort.oldest, child: Text('قدیمی‌ترین')),
+          PopupMenuItem(value: RecentSort.name, child: Text('نام سند')),
+        ],
+        child: Container(
+          width: 48,
+          height: 48,
+          decoration: BoxDecoration(
+            color: isDark ? AppColors.darkSurface : const Color(0xFFECECE9),
+            shape: BoxShape.circle,
+          ),
+          child: Center(
+            child: HugeIcon(
+              icon: HugeIcons.strokeRoundedSorting01,
+              size: 21,
+              color: Theme.of(context).colorScheme.onSurface,
+            ),
           ),
         ),
       ),
@@ -876,11 +1082,225 @@ class _SortButton extends StatelessWidget {
   }
 }
 
-/// Recent-document card in Amir's second reference style: large rounded
-/// cards alternating light gray / very dark emerald, a curved notch strip
-/// on top with a status pill (real edit date) and «آخرین ویرایش», a big
-/// circle with the title's first letter, bold title, and a thin divider
-/// carrying the real word count and page size. No fake progress.
+/// Floating bottom action capsule: new document, voice (centre, emerald),
+/// open Word. Matte white in light theme, dark surface in dark theme.
+class _FloatingActions extends StatelessWidget {
+  const _FloatingActions({
+    required this.onNew,
+    required this.onVoice,
+    required this.onOpen,
+  });
+
+  final VoidCallback onNew;
+  final VoidCallback onVoice;
+  final VoidCallback onOpen;
+
+  @override
+  Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+      decoration: BoxDecoration(
+        color: isDark ? AppColors.darkSurface : Colors.white,
+        borderRadius: BorderRadius.circular(999),
+        border: Border.all(
+          color: (isDark ? AppColors.goldDark : AppColors.goldLight).withValues(
+            alpha: 0.35,
+          ),
+        ),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withValues(alpha: isDark ? 0.35 : 0.12),
+            blurRadius: 24,
+            offset: const Offset(0, 8),
+          ),
+        ],
+      ),
+      child: Row(
+        mainAxisAlignment: MainAxisAlignment.spaceAround,
+        children: [
+          _FloatingAction(
+            icon: HugeIcons.strokeRoundedFileAdd,
+            label: 'سند جدید',
+            onTap: onNew,
+          ),
+          Semantics(
+            button: true,
+            label: 'تایپ صوتی',
+            child: Material(
+              color: AppColors.emerald,
+              shape: const CircleBorder(),
+              child: InkWell(
+                customBorder: const CircleBorder(),
+                onTap: onVoice,
+                child: const SizedBox(
+                  width: 56,
+                  height: 56,
+                  child: Center(
+                    child: HugeIcon(
+                      icon: HugeIcons.strokeRoundedMic01,
+                      color: AppColors.onEmerald,
+                      size: 26,
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+          _FloatingAction(
+            icon: HugeIcons.strokeRoundedFolderOpen,
+            label: 'بازکردن Word',
+            onTap: onOpen,
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _FloatingAction extends StatelessWidget {
+  const _FloatingAction({
+    required this.icon,
+    required this.label,
+    required this.onTap,
+  });
+
+  final List<List<dynamic>> icon;
+  final String label;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final isDark = theme.brightness == Brightness.dark;
+    return Semantics(
+      button: true,
+      label: label,
+      child: InkWell(
+        borderRadius: BorderRadius.circular(24),
+        onTap: onTap,
+        child: SizedBox(
+          width: 84,
+          height: 56,
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              HugeIcon(
+                icon: icon,
+                size: 23,
+                color: isDark ? AppColors.goldDark : AppColors.emerald,
+              ),
+              const SizedBox(height: 2),
+              Text(
+                label,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  fontFamily: 'Vazirmatn',
+                  fontSize: 11,
+                  fontWeight: FontWeight.w600,
+                  color: theme.colorScheme.onSurface,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Gentle one-time staggered entrance (transform/opacity only).
+class _StaggerIn extends StatefulWidget {
+  const _StaggerIn({
+    required this.index,
+    required this.animate,
+    required this.child,
+  });
+
+  final int index;
+  final bool animate;
+  final Widget child;
+
+  @override
+  State<_StaggerIn> createState() => _StaggerInState();
+}
+
+class _StaggerInState extends State<_StaggerIn>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _controller = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 320),
+  );
+
+  @override
+  void initState() {
+    super.initState();
+    if (widget.animate) {
+      final delay = Duration(milliseconds: 40 * widget.index.clamp(0, 6));
+      Future<void>.delayed(delay, () {
+        if (mounted) _controller.forward();
+      });
+    } else {
+      _controller.value = 1;
+    }
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final curved = CurvedAnimation(parent: _controller, curve: Curves.easeOut);
+    return FadeTransition(
+      opacity: curved,
+      child: SlideTransition(
+        position: Tween<Offset>(
+          begin: const Offset(0, 0.04),
+          end: Offset.zero,
+        ).animate(curved),
+        child: widget.child,
+      ),
+    );
+  }
+}
+
+/// Soft press feedback (tiny scale) around a tappable card.
+class _PressScale extends StatefulWidget {
+  const _PressScale({required this.child});
+
+  final Widget child;
+
+  @override
+  State<_PressScale> createState() => _PressScaleState();
+}
+
+class _PressScaleState extends State<_PressScale> {
+  bool _down = false;
+
+  @override
+  Widget build(BuildContext context) {
+    return Listener(
+      onPointerDown: (_) => setState(() => _down = true),
+      onPointerUp: (_) => setState(() => _down = false),
+      onPointerCancel: (_) => setState(() => _down = false),
+      child: AnimatedScale(
+        scale: _down ? 0.985 : 1,
+        duration: const Duration(milliseconds: 120),
+        curve: Curves.easeOut,
+        child: widget.child,
+      ),
+    );
+  }
+}
+
+/// Recent-document card in Amir's second reference style, compacted:
+/// alternating light gray / very dark emerald, curved notch strip with a
+/// status pill (real edit date), big first-letter circle, bold title
+/// (max two lines), one metadata line. No fake progress.
 class _RecentCard extends StatelessWidget {
   const _RecentCard({
     required this.doc,
@@ -929,7 +1349,6 @@ class _RecentCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final isDarkTheme = Theme.of(context).brightness == Brightness.dark;
-    // Alternating card colours, readable in both themes.
     final cardColor = dark
         ? const Color(0xFF0D261D)
         : (isDarkTheme ? const Color(0xFF2A3B34) : const Color(0xFFE7E7E3));
@@ -939,238 +1358,232 @@ class _RecentCard extends StatelessWidget {
     final textColor = (dark || isDarkTheme)
         ? AppColors.onEmerald
         : const Color(0xFF22251F);
+    // Darkened for contrast on the light gray card.
     final mutedColor = dark
-        ? const Color(0xFFA9BDB2)
-        : (isDarkTheme ? const Color(0xFF9DB4A8) : const Color(0xFF7A7D76));
-    final stripTextColor = dark ? const Color(0xFF4A4D45) : mutedColor;
+        ? const Color(0xFFB7C9BE)
+        : (isDarkTheme ? const Color(0xFFAEC4B6) : const Color(0xFF5B5E55));
+    final stripTextColor = dark ? const Color(0xFF43463D) : mutedColor;
     final pillBorder = dark
         ? AppColors.onEmerald.withValues(alpha: 0.55)
         : mutedColor.withValues(alpha: 0.55);
     final firstLetter = doc.title.trim().isEmpty
         ? 'س'
         : doc.title.trim().characters.first;
+    final meta = [
+      '${Fa.digits(doc.wordCount)} واژه',
+      'صفحه ${doc.page.size.label}',
+      if (doc.sourceFileName != null) 'از ${doc.sourceFileName}',
+    ].join('  •  ');
 
-    return Material(
-      color: cardColor,
-      borderRadius: BorderRadius.circular(28),
-      child: InkWell(
-        borderRadius: BorderRadius.circular(28),
-        onTap: onTap,
-        child: ClipRRect(
-          borderRadius: BorderRadius.circular(28),
-          child: Stack(
-            children: [
-              // Curved notch strip across the top.
-              Positioned.fill(
-                child: CustomPaint(
-                  painter: _NotchStripPainter(color: stripColor),
+    return _PressScale(
+      child: Material(
+        color: cardColor,
+        borderRadius: BorderRadius.circular(24),
+        child: InkWell(
+          borderRadius: BorderRadius.circular(24),
+          onTap: onTap,
+          child: ClipRRect(
+            borderRadius: BorderRadius.circular(24),
+            child: Stack(
+              children: [
+                Positioned.fill(
+                  child: CustomPaint(
+                    painter: _NotchStripPainter(color: stripColor),
+                  ),
                 ),
-              ),
-              Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  SizedBox(
-                    height: 58,
-                    child: Stack(
-                      children: [
-                        Positioned(
-                          right: 16,
-                          top: 14,
-                          child: Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              Container(
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 12,
-                                  vertical: 5,
-                                ),
-                                decoration: BoxDecoration(
-                                  borderRadius: BorderRadius.circular(999),
-                                  border: Border.all(color: pillBorder),
-                                ),
-                                child: Row(
-                                  mainAxisSize: MainAxisSize.min,
-                                  children: [
-                                    HugeIcon(
-                                      icon: HugeIcons.strokeRoundedClock01,
-                                      size: 14,
-                                      color: textColor,
-                                    ),
-                                    const SizedBox(width: 5),
-                                    Text(
-                                      _statusLabel,
-                                      style: TextStyle(
-                                        fontFamily: 'Vazirmatn',
-                                        fontSize: 12,
-                                        fontWeight: FontWeight.w600,
+                Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    SizedBox(
+                      height: 48,
+                      child: Stack(
+                        children: [
+                          Positioned(
+                            right: 14,
+                            top: 10,
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Container(
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 10,
+                                    vertical: 4,
+                                  ),
+                                  decoration: BoxDecoration(
+                                    borderRadius: BorderRadius.circular(999),
+                                    border: Border.all(color: pillBorder),
+                                  ),
+                                  child: Row(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      HugeIcon(
+                                        icon: HugeIcons.strokeRoundedClock01,
+                                        size: 13,
                                         color: textColor,
                                       ),
+                                      const SizedBox(width: 4),
+                                      Text(
+                                        _statusLabel,
+                                        style: TextStyle(
+                                          fontFamily: 'Vazirmatn',
+                                          fontSize: 11.5,
+                                          fontWeight: FontWeight.w600,
+                                          color: textColor,
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                                const SizedBox(width: 8),
+                                Container(
+                                  width: 26,
+                                  height: 26,
+                                  decoration: BoxDecoration(
+                                    color: dark
+                                        ? AppColors.onEmerald
+                                        : const Color(0xFF22251F),
+                                    shape: BoxShape.circle,
+                                  ),
+                                  child: Center(
+                                    child: HugeIcon(
+                                      icon: HugeIcons.strokeRoundedDoc01,
+                                      size: 13,
+                                      color: dark
+                                          ? AppColors.emerald
+                                          : AppColors.onEmerald,
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                          Positioned(
+                            left: 16,
+                            top: 6,
+                            child: Text(
+                              'آخرین ویرایش • ${Fa.dateTimeLabel(doc.updatedAt)}',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                fontFamily: 'Vazirmatn',
+                                fontSize: 10.5,
+                                color: stripTextColor,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(16, 2, 16, 14),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          Row(
+                            children: [
+                              Container(
+                                width: 52,
+                                height: 52,
+                                decoration: BoxDecoration(
+                                  color: dark
+                                      ? AppColors.onEmerald
+                                      : Colors.white,
+                                  shape: BoxShape.circle,
+                                  boxShadow: [
+                                    BoxShadow(
+                                      color: Colors.black.withValues(
+                                        alpha: 0.06,
+                                      ),
+                                      blurRadius: 10,
+                                      offset: const Offset(0, 3),
+                                    ),
+                                  ],
+                                ),
+                                child: Center(
+                                  child: Text(
+                                    firstLetter,
+                                    style: const TextStyle(
+                                      fontFamily: 'Vazirmatn',
+                                      fontSize: 22,
+                                      fontWeight: FontWeight.w800,
+                                      color: AppColors.emerald,
+                                    ),
+                                  ),
+                                ),
+                              ),
+                              const SizedBox(width: 12),
+                              Expanded(
+                                child: Text(
+                                  doc.title,
+                                  maxLines: 2,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: TextStyle(
+                                    fontFamily: 'Vazirmatn',
+                                    fontSize: 16,
+                                    fontWeight: FontWeight.w800,
+                                    height: 1.5,
+                                    color: textColor,
+                                  ),
+                                ),
+                              ),
+                              Semantics(
+                                button: true,
+                                label: 'گزینه‌های سند ${doc.title}',
+                                child: PopupMenuButton<String>(
+                                  tooltip: 'گزینه‌های سند',
+                                  padding: EdgeInsets.zero,
+                                  constraints: const BoxConstraints(
+                                    minWidth: 48,
+                                    minHeight: 48,
+                                  ),
+                                  icon: HugeIcon(
+                                    icon: HugeIcons.strokeRoundedMoreHorizontal,
+                                    color: mutedColor,
+                                  ),
+                                  onSelected: (value) {
+                                    if (value == 'delete') onDelete();
+                                    if (value == 'rename') onRename();
+                                  },
+                                  itemBuilder: (_) => const [
+                                    PopupMenuItem(
+                                      value: 'rename',
+                                      child: Text('تغییر نام'),
+                                    ),
+                                    PopupMenuItem(
+                                      value: 'delete',
+                                      child: Text('حذف سند'),
                                     ),
                                   ],
                                 ),
                               ),
-                              const SizedBox(width: 8),
-                              Container(
-                                width: 30,
-                                height: 30,
-                                decoration: BoxDecoration(
-                                  color: dark
-                                      ? AppColors.onEmerald
-                                      : const Color(0xFF22251F),
-                                  shape: BoxShape.circle,
-                                ),
-                                child: Center(
-                                  child: HugeIcon(
-                                    icon: HugeIcons.strokeRoundedDoc01,
-                                    size: 15,
-                                    color: dark
-                                        ? AppColors.emerald
-                                        : AppColors.onEmerald,
-                                  ),
-                                ),
-                              ),
                             ],
                           ),
-                        ),
-                        Positioned(
-                          left: 18,
-                          top: 9,
-                          child: Text(
-                            'آخرین ویرایش • ${Fa.dateTimeLabel(doc.updatedAt)}',
+                          const SizedBox(height: 12),
+                          Container(
+                            height: 1.6,
+                            decoration: BoxDecoration(
+                              color: mutedColor.withValues(alpha: 0.35),
+                              borderRadius: BorderRadius.circular(999),
+                            ),
+                          ),
+                          const SizedBox(height: 8),
+                          Text(
+                            meta,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
                             style: TextStyle(
                               fontFamily: 'Vazirmatn',
-                              fontSize: 11,
-                              color: stripTextColor,
+                              fontSize: 12,
+                              color: mutedColor,
                             ),
                           ),
-                        ),
-                      ],
+                        ],
+                      ),
                     ),
-                  ),
-                  Padding(
-                    padding: const EdgeInsets.fromLTRB(18, 6, 18, 18),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        Row(
-                          children: [
-                            Container(
-                              width: 62,
-                              height: 62,
-                              decoration: BoxDecoration(
-                                color: dark
-                                    ? AppColors.onEmerald
-                                    : Colors.white,
-                                shape: BoxShape.circle,
-                                boxShadow: [
-                                  BoxShadow(
-                                    color: Colors.black.withValues(alpha: 0.06),
-                                    blurRadius: 10,
-                                    offset: const Offset(0, 3),
-                                  ),
-                                ],
-                              ),
-                              child: Center(
-                                child: Text(
-                                  firstLetter,
-                                  style: const TextStyle(
-                                    fontFamily: 'Vazirmatn',
-                                    fontSize: 26,
-                                    fontWeight: FontWeight.w800,
-                                    color: AppColors.emerald,
-                                  ),
-                                ),
-                              ),
-                            ),
-                            const SizedBox(width: 14),
-                            Expanded(
-                              child: Text(
-                                doc.title,
-                                maxLines: 2,
-                                overflow: TextOverflow.ellipsis,
-                                style: TextStyle(
-                                  fontFamily: 'Vazirmatn',
-                                  fontSize: 17,
-                                  fontWeight: FontWeight.w800,
-                                  height: 1.5,
-                                  color: textColor,
-                                ),
-                              ),
-                            ),
-                            PopupMenuButton<String>(
-                              tooltip: 'گزینه‌های سند',
-                              icon: HugeIcon(
-                                icon: HugeIcons.strokeRoundedMoreHorizontal,
-                                color: mutedColor,
-                              ),
-                              onSelected: (value) {
-                                if (value == 'delete') onDelete();
-                                if (value == 'rename') onRename();
-                              },
-                              itemBuilder: (_) => const [
-                                PopupMenuItem(
-                                  value: 'rename',
-                                  child: Text('تغییر نام'),
-                                ),
-                                PopupMenuItem(
-                                  value: 'delete',
-                                  child: Text('حذف سند'),
-                                ),
-                              ],
-                            ),
-                          ],
-                        ),
-                        const SizedBox(height: 14),
-                        Container(
-                          height: 1.6,
-                          decoration: BoxDecoration(
-                            color: mutedColor.withValues(alpha: 0.35),
-                            borderRadius: BorderRadius.circular(999),
-                          ),
-                        ),
-                        const SizedBox(height: 8),
-                        Row(
-                          children: [
-                            Text(
-                              '${Fa.digits(doc.wordCount)} واژه',
-                              style: TextStyle(
-                                fontFamily: 'Vazirmatn',
-                                fontSize: 12,
-                                color: mutedColor,
-                              ),
-                            ),
-                            const SizedBox(width: 14),
-                            Text(
-                              'صفحه ${doc.page.size.label}',
-                              style: TextStyle(
-                                fontFamily: 'Vazirmatn',
-                                fontSize: 12,
-                                color: mutedColor,
-                              ),
-                            ),
-                            if (doc.sourceFileName != null) ...[
-                              const SizedBox(width: 14),
-                              Expanded(
-                                child: Text(
-                                  'از ${doc.sourceFileName}',
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: TextStyle(
-                                    fontFamily: 'Vazirmatn',
-                                    fontSize: 12,
-                                    color: mutedColor,
-                                  ),
-                                ),
-                              ),
-                            ],
-                          ],
-                        ),
-                      ],
-                    ),
-                  ),
-                ],
-              ),
-            ],
+                  ],
+                ),
+              ],
+            ),
           ),
         ),
       ),
@@ -1178,9 +1591,8 @@ class _RecentCard extends StatelessWidget {
   }
 }
 
-/// Paints the curved notch strip: the status tab (right, RTL) drops lower,
-/// the strip on the left sits higher, joined by a smooth curve — mirroring
-/// Amir's reference card.
+/// Curved notch strip: status tab (right, RTL) drops lower, left strip
+/// sits higher, joined by a smooth curve — mirroring Amir's reference.
 class _NotchStripPainter extends CustomPainter {
   const _NotchStripPainter({required this.color});
 
@@ -1193,10 +1605,10 @@ class _NotchStripPainter extends CustomPainter {
     final path = Path()
       ..moveTo(0, 0)
       ..lineTo(w, 0)
-      ..lineTo(w, 58)
-      ..lineTo(w * 0.54, 58)
-      ..quadraticBezierTo(w * 0.44, 58, w * 0.40, 34)
-      ..lineTo(0, 34)
+      ..lineTo(w, 48)
+      ..lineTo(w * 0.54, 48)
+      ..quadraticBezierTo(w * 0.44, 48, w * 0.40, 28)
+      ..lineTo(0, 28)
       ..close();
     canvas.drawPath(path, paint);
   }
@@ -1205,33 +1617,106 @@ class _NotchStripPainter extends CustomPainter {
   bool shouldRepaint(_NotchStripPainter old) => old.color != color;
 }
 
+/// Soft skeleton placeholder while the library loads (static, no blur).
+class _SkeletonCard extends StatelessWidget {
+  const _SkeletonCard({this.dark = false});
+
+  final bool dark;
+
+  @override
+  Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final card = dark
+        ? const Color(0xFF0D261D)
+        : (isDark ? const Color(0xFF2A3B34) : const Color(0xFFE7E7E3));
+    final bar = (dark || isDark)
+        ? Colors.white.withValues(alpha: 0.14)
+        : Colors.black.withValues(alpha: 0.08);
+    Widget line(double width, double height) => Container(
+      width: width,
+      height: height,
+      decoration: BoxDecoration(
+        color: bar,
+        borderRadius: BorderRadius.circular(999),
+      ),
+    );
+    return Container(
+      height: 132,
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: card,
+        borderRadius: BorderRadius.circular(24),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          line(96, 22),
+          const SizedBox(height: 16),
+          Row(
+            children: [
+              Container(
+                width: 52,
+                height: 52,
+                decoration: BoxDecoration(color: bar, shape: BoxShape.circle),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    line(180, 16),
+                    const SizedBox(height: 8),
+                    line(120, 12),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _EmptyAction {
+  const _EmptyAction({
+    required this.label,
+    required this.icon,
+    required this.onTap,
+    this.primary = false,
+  });
+
+  final String label;
+  final List<List<dynamic>> icon;
+  final VoidCallback onTap;
+  final bool primary;
+}
+
 class _EmptyState extends StatelessWidget {
   const _EmptyState({
     required this.icon,
     required this.message,
-    this.actionLabel,
-    this.onAction,
+    required this.actions,
   });
 
   final List<List<dynamic>> icon;
   final String message;
-  final String? actionLabel;
-  final VoidCallback? onAction;
+  final List<_EmptyAction> actions;
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final isDark = theme.brightness == Brightness.dark;
     return Padding(
-      padding: const EdgeInsets.fromLTRB(36, 12, 36, 36),
+      padding: const EdgeInsets.fromLTRB(24, 12, 24, 24),
       child: Column(
         children: [
           Container(
-            width: 76,
-            height: 76,
+            width: 72,
+            height: 72,
             decoration: BoxDecoration(
               shape: BoxShape.circle,
-              color: (isDark ? AppColors.darkSurface : Colors.white),
+              color: isDark ? AppColors.darkSurface : Colors.white,
               border: Border.all(
                 color: (isDark ? AppColors.goldDark : AppColors.goldLight)
                     .withValues(alpha: 0.45),
@@ -1239,7 +1724,7 @@ class _EmptyState extends StatelessWidget {
             ),
             child: HugeIcon(
               icon: icon,
-              size: 34,
+              size: 32,
               color: isDark ? AppColors.goldDark : AppColors.emerald,
             ),
           ),
@@ -1252,18 +1737,35 @@ class _EmptyState extends StatelessWidget {
               height: 1.9,
             ),
           ),
-          if (actionLabel != null) ...[
-            const SizedBox(height: 16),
-            FilledButton.icon(
-              onPressed: onAction,
-              icon: const HugeIcon(
-                icon: HugeIcons.strokeRoundedMic01,
-                color: AppColors.onEmerald,
-                size: 20,
-              ),
-              label: Text(actionLabel!),
-            ),
-          ],
+          const SizedBox(height: 16),
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            alignment: WrapAlignment.center,
+            children: [
+              for (final action in actions)
+                if (action.primary)
+                  FilledButton.icon(
+                    onPressed: action.onTap,
+                    icon: HugeIcon(
+                      icon: action.icon,
+                      color: AppColors.onEmerald,
+                      size: 19,
+                    ),
+                    label: Text(action.label),
+                  )
+                else
+                  OutlinedButton.icon(
+                    onPressed: action.onTap,
+                    icon: HugeIcon(
+                      icon: action.icon,
+                      size: 19,
+                      color: isDark ? AppColors.goldDark : AppColors.emerald,
+                    ),
+                    label: Text(action.label),
+                  ),
+            ],
+          ),
         ],
       ),
     );
