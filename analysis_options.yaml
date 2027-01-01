@@ -10,6 +10,12 @@
 include: package:flutter_lints/flutter.yaml
 
 analyzer:
+  errors:
+    # SDK جدید package:flutter/material.dart و GlobalMaterial/CupertinoLocalizations
+    # را deprecated اعلام کرده و material_ui/cupertino_ui را پیشنهاد می‌دهد؛ پروژه
+    # عمداً material فعلی را نگه می‌دارد و مهاجرت material_ui جدا انجام می‌شود،
+    # پس این infoها نباید CI را قرمز کنند.
+    deprecated_member_use: ignore
   exclude:
     - build/**
     - android/**

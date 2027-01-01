@@ -126,9 +126,11 @@ class _EditorViewState extends State<_EditorView> {
 
   Future<void> _export({required bool pdf, required bool share}) async {
     final cubit = context.read<EditorCubit>();
+    final customFontsCubit = context.read<CustomFontsCubit>();
     await cubit.saveNow();
+    if (!mounted) return;
     try {
-      final customFonts = context.read<CustomFontsCubit>().state.bytesByName;
+      final customFonts = customFontsCubit.state.bytesByName;
       if (share) {
         await ExportService.share(
           cubit.state.document,
@@ -152,11 +154,13 @@ class _EditorViewState extends State<_EditorView> {
 
   Future<void> _printPreview() async {
     final cubit = context.read<EditorCubit>();
+    final customFontsCubit = context.read<CustomFontsCubit>();
     await cubit.saveNow();
+    if (!mounted) return;
     try {
       await ExportService.printPreview(
         cubit.state.document,
-        customFonts: context.read<CustomFontsCubit>().state.bytesByName,
+        customFonts: customFontsCubit.state.bytesByName,
       );
     } catch (_) {
       _snack('پیش‌نمایش چاپ ممکن نشد.');
