@@ -20,22 +20,24 @@ abstract final class AppColors {
 ThemeData buildAppTheme(Brightness brightness) {
   final isDark = brightness == Brightness.dark;
   final gold = isDark ? AppColors.goldDark : AppColors.goldLight;
-  final scheme = ColorScheme.fromSeed(
-    seedColor: AppColors.emerald,
-    brightness: brightness,
-  ).copyWith(
-    primary: AppColors.emerald,
-    onPrimary: AppColors.onEmerald,
-    secondary: gold,
-    surface: isDark ? AppColors.darkSurface : AppColors.cream,
-  );
+  final scheme =
+      ColorScheme.fromSeed(
+        seedColor: AppColors.emerald,
+        brightness: brightness,
+      ).copyWith(
+        primary: AppColors.emerald,
+        onPrimary: AppColors.onEmerald,
+        secondary: gold,
+        surface: isDark ? AppColors.darkSurface : AppColors.cream,
+      );
   return ThemeData(
     useMaterial3: true,
     brightness: brightness,
     colorScheme: scheme,
     fontFamily: 'Vazirmatn',
-    scaffoldBackgroundColor:
-        isDark ? AppColors.darkBackground : AppColors.cream,
+    scaffoldBackgroundColor: isDark
+        ? AppColors.darkBackground
+        : AppColors.cream,
     cardTheme: CardThemeData(
       color: isDark ? AppColors.darkSurface : Colors.white,
       elevation: 0,

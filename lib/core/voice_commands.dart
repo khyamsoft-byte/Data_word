@@ -35,8 +35,8 @@ abstract final class VoiceCommands {
     text = text.trim();
     // Tidy spacing around punctuation produced above.
     text = text
-        .replaceAll(RegExp(r'\s+([.،؛؟!:…»)])'), r'$1')
-        .replaceAll(RegExp(r'([(«])\s+'), r'$1')
+        .replaceAllMapped(RegExp(r'\s+([.،؛؟!:…»)])'), (m) => m.group(1)!)
+        .replaceAllMapped(RegExp(r'([(«])\s+'), (m) => m.group(1)!)
         .replaceAll(RegExp(r'[ \t]+\n'), '\n')
         .replaceAll(RegExp(r'\n[ \t]+'), '\n')
         .replaceAll(RegExp(r' {2,}'), ' ');
