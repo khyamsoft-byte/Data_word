@@ -34,7 +34,7 @@ ThemeData buildAppTheme(Brightness brightness) {
     useMaterial3: true,
     brightness: brightness,
     colorScheme: scheme,
-    fontFamily: 'Vazirmatn',
+    fontFamily: 'Lalezar',
     scaffoldBackgroundColor: isDark
         ? AppColors.darkBackground
         : AppColors.cream,
@@ -51,7 +51,7 @@ ThemeData buildAppTheme(Brightness brightness) {
       elevation: 0,
       foregroundColor: scheme.onSurface,
       titleTextStyle: TextStyle(
-        fontFamily: 'Vazirmatn',
+        fontFamily: 'Lalezar',
         fontSize: 18,
         fontWeight: FontWeight.w700,
         color: scheme.onSurface,
@@ -63,7 +63,7 @@ ThemeData buildAppTheme(Brightness brightness) {
         foregroundColor: AppColors.onEmerald,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
         textStyle: const TextStyle(
-          fontFamily: 'Vazirmatn',
+          fontFamily: 'Lalezar',
           fontWeight: FontWeight.w700,
         ),
       ),
@@ -83,12 +83,12 @@ ThemeData buildAppTheme(Brightness brightness) {
     popupMenuTheme: PopupMenuThemeData(
       color: isDark ? AppColors.darkSurface : Colors.white,
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-      textStyle: TextStyle(fontFamily: 'Vazirmatn', color: scheme.onSurface),
+      textStyle: TextStyle(fontFamily: 'Lalezar', color: scheme.onSurface),
     ),
     snackBarTheme: SnackBarThemeData(
       backgroundColor: AppColors.emerald,
       contentTextStyle: const TextStyle(
-        fontFamily: 'Vazirmatn',
+        fontFamily: 'Lalezar',
         color: AppColors.onEmerald,
       ),
       behavior: SnackBarBehavior.floating,

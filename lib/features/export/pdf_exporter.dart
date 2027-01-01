@@ -7,7 +7,7 @@ import '../../core/document_model.dart';
 import '../../core/persian.dart';
 
 /// PDF export preserving page size, margins, header/footer and page numbers.
-/// Persian text is shaped by the pdf package with the embedded Vazirmatn
+/// Persian text is shaped by the pdf package with the embedded Lalezar
 /// font and RTL direction (verified visually + with pdftotext in tests).
 abstract final class PdfExporter {
   static Future<Uint8List> build(

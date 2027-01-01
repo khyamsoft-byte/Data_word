@@ -482,7 +482,7 @@ class _PageView extends StatelessWidget {
                       page.headerText,
                       textAlign: TextAlign.center,
                       style: const TextStyle(
-                        fontFamily: 'Vazirmatn',
+                        fontFamily: 'Lalezar',
                         fontSize: 11,
                         color: AppColors.emerald,
                       ),
@@ -498,7 +498,7 @@ class _PageView extends StatelessWidget {
                       customStyles: DefaultStyles(
                         paragraph: DefaultTextBlockStyle(
                           const TextStyle(
-                            fontFamily: 'Vazirmatn',
+                            fontFamily: 'Lalezar',
                             fontSize: 14,
                             height: 1.5,
                             color: AppColors.pageText,
@@ -510,7 +510,7 @@ class _PageView extends StatelessWidget {
                         ),
                         h1: DefaultTextBlockStyle(
                           const TextStyle(
-                            fontFamily: 'Vazirmatn',
+                            fontFamily: 'Lalezar',
                             fontSize: 22,
                             fontWeight: FontWeight.w800,
                             height: 1.4,
@@ -523,7 +523,7 @@ class _PageView extends StatelessWidget {
                         ),
                         h2: DefaultTextBlockStyle(
                           const TextStyle(
-                            fontFamily: 'Vazirmatn',
+                            fontFamily: 'Lalezar',
                             fontSize: 18,
                             fontWeight: FontWeight.w700,
                             height: 1.4,
@@ -536,7 +536,7 @@ class _PageView extends StatelessWidget {
                         ),
                         h3: DefaultTextBlockStyle(
                           const TextStyle(
-                            fontFamily: 'Vazirmatn',
+                            fontFamily: 'Lalezar',
                             fontSize: 16,
                             fontWeight: FontWeight.w700,
                             height: 1.4,
@@ -549,7 +549,7 @@ class _PageView extends StatelessWidget {
                         ),
                         quote: DefaultTextBlockStyle(
                           const TextStyle(
-                            fontFamily: 'Vazirmatn',
+                            fontFamily: 'Lalezar',
                             fontSize: 14,
                             fontStyle: FontStyle.italic,
                             height: 1.6,
@@ -569,7 +569,7 @@ class _PageView extends StatelessWidget {
                         ),
                         placeHolder: DefaultTextBlockStyle(
                           const TextStyle(
-                            fontFamily: 'Vazirmatn',
+                            fontFamily: 'Lalezar',
                             fontSize: 14,
                             height: 1.5,
                             color: Colors.black38,
@@ -592,7 +592,7 @@ class _PageView extends StatelessWidget {
                       ].join('  |  '),
                       textAlign: TextAlign.center,
                       style: const TextStyle(
-                        fontFamily: 'Vazirmatn',
+                        fontFamily: 'Lalezar',
                         fontSize: 10,
                         color: Colors.black54,
                       ),
@@ -641,7 +641,7 @@ class _StatusBar extends StatelessWidget {
               Text(
                 '${Fa.digits(state.pageCount)} صفحه • ${state.document.page.size.label}',
                 style: TextStyle(
-                  fontFamily: 'Vazirmatn',
+                  fontFamily: 'Lalezar',
                   fontSize: 12,
                   color: p.muted,
                 ),
@@ -658,7 +658,7 @@ class _StatusBar extends StatelessWidget {
                   '${Fa.digits((state.zoom * 100).round())}٪',
                   textAlign: TextAlign.center,
                   style: TextStyle(
-                    fontFamily: 'Vazirmatn',
+                    fontFamily: 'Lalezar',
                     fontSize: 12.5,
                     fontWeight: FontWeight.w600,
                     color: p.text,
@@ -830,7 +830,7 @@ class _FloatingMiniBar extends StatelessWidget {
                       Text(
                         'دیکته',
                         style: TextStyle(
-                          fontFamily: 'Vazirmatn',
+                          fontFamily: 'Lalezar',
                           fontSize: 11,
                           color: p.muted,
                         ),
@@ -898,7 +898,7 @@ class _ExportOption extends StatelessWidget {
                       Text(
                         title,
                         style: TextStyle(
-                          fontFamily: 'Vazirmatn',
+                          fontFamily: 'Lalezar',
                           fontSize: 14.5,
                           fontWeight: FontWeight.w700,
                           color: p.text,
@@ -907,7 +907,7 @@ class _ExportOption extends StatelessWidget {
                       Text(
                         subtitle,
                         style: TextStyle(
-                          fontFamily: 'Vazirmatn',
+                          fontFamily: 'Lalezar',
                           fontSize: 11.5,
                           color: p.muted,
                         ),
@@ -1001,7 +1001,7 @@ class _PageSetupSheet extends StatelessWidget {
                               Text(
                                 '${page.size.label} • ${page.landscape ? 'افقی' : 'عمودی'}',
                                 style: TextStyle(
-                                  fontFamily: 'Vazirmatn',
+                                  fontFamily: 'Lalezar',
                                   fontSize: 15,
                                   fontWeight: FontWeight.w700,
                                   color: p.text,
@@ -1011,7 +1011,7 @@ class _PageSetupSheet extends StatelessWidget {
                               Text(
                                 '${Fa.digits(wCm.toStringAsFixed(1))} × ${Fa.digits(hCm.toStringAsFixed(1))} سانتی‌متر',
                                 style: TextStyle(
-                                  fontFamily: 'Vazirmatn',
+                                  fontFamily: 'Lalezar',
                                   fontSize: 12,
                                   color: p.muted,
                                 ),
@@ -1019,7 +1019,7 @@ class _PageSetupSheet extends StatelessWidget {
                               Text(
                                 'حاشیه ${Fa.digits(page.marginCm.toStringAsFixed(1))} سانتی‌متر',
                                 style: TextStyle(
-                                  fontFamily: 'Vazirmatn',
+                                  fontFamily: 'Lalezar',
                                   fontSize: 12,
                                   color: p.muted,
                                 ),
@@ -1084,7 +1084,7 @@ class _PageSetupSheet extends StatelessWidget {
                         Text(
                           '${Fa.digits(page.marginCm.toStringAsFixed(1))} سم',
                           style: TextStyle(
-                            fontFamily: 'Vazirmatn',
+                            fontFamily: 'Lalezar',
                             fontSize: 13,
                             fontWeight: FontWeight.w700,
                             color: p.text,
@@ -1122,7 +1122,7 @@ class _PageSetupSheet extends StatelessWidget {
                               child: Text(
                                 'شماره صفحه خودکار',
                                 style: TextStyle(
-                                  fontFamily: 'Vazirmatn',
+                                  fontFamily: 'Lalezar',
                                   fontSize: 14,
                                   fontWeight: FontWeight.w600,
                                   color: p.text,
@@ -1169,10 +1169,10 @@ class _SoftTextField extends StatelessWidget {
     return TextFormField(
       initialValue: initialValue,
       onChanged: onChanged,
-      style: TextStyle(fontFamily: 'Vazirmatn', fontSize: 14, color: p.text),
+      style: TextStyle(fontFamily: 'Lalezar', fontSize: 14, color: p.text),
       decoration: InputDecoration(
         labelText: label,
-        labelStyle: TextStyle(fontFamily: 'Vazirmatn', color: p.muted),
+        labelStyle: TextStyle(fontFamily: 'Lalezar', color: p.muted),
         border: InputBorder.none,
         filled: false,
         contentPadding: const EdgeInsets.symmetric(vertical: 10),
@@ -1234,7 +1234,7 @@ class _DictationSheet extends StatelessWidget {
                                     ? 'در حال شنیدن… بگویید «نقطه»، «ویرگول»، «خط جدید» یا «پاراگراف جدید».'
                                     : 'صدا روی خود گوشی و بدون اینترنت به متن تبدیل می‌شود.',
                                 style: TextStyle(
-                                  fontFamily: 'Vazirmatn',
+                                  fontFamily: 'Lalezar',
                                   fontSize: 13.5,
                                   height: 1.8,
                                   color: p.text,
@@ -1254,7 +1254,7 @@ class _DictationSheet extends StatelessWidget {
                             child: Text(
                               state.partialText,
                               style: TextStyle(
-                                fontFamily: 'Vazirmatn',
+                                fontFamily: 'Lalezar',
                                 height: 1.8,
                                 color: p.text,
                               ),
@@ -1266,7 +1266,7 @@ class _DictationSheet extends StatelessWidget {
                           Text(
                             state.messageFa!,
                             style: TextStyle(
-                              fontFamily: 'Vazirmatn',
+                              fontFamily: 'Lalezar',
                               color: state.phase == DictationPhase.error
                                   ? AppColors.danger
                                   : p.muted,
@@ -1289,7 +1289,7 @@ class _DictationSheet extends StatelessWidget {
                           Text(
                             'در حال دانلود مدل فارسی… ${Fa.digits((state.downloadProgress * 100).round())}٪',
                             style: TextStyle(
-                              fontFamily: 'Vazirmatn',
+                              fontFamily: 'Lalezar',
                               fontSize: 12,
                               color: p.muted,
                             ),

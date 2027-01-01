@@ -213,7 +213,7 @@ class FormatPanel extends StatelessWidget {
 
   bool get _isQuote => _active(Attribute.blockQuote.key);
 
-  /// 0 = معمولی، 1 = متوسط (وزیرمتن مدیوم)، 2 = ضخیم.
+  /// 0 = لاله‌زار (پیش‌فرض)، 1 = وزیرمتن متوسط، 2 = ضخیم مصنوعی لاله‌زار.
   int get _weight {
     if (_active(Attribute.bold.key)) return 2;
     if (_style[Attribute.font.key]?.value == 'Vazirmatn-Medium') return 1;
@@ -221,8 +221,10 @@ class FormatPanel extends StatelessWidget {
   }
 
   void _setWeight(int weight) {
-    // Real weights of the only bundled family: Regular/Medium/Bold.
-    _set(Attribute.font, weight == 1 ? 'Vazirmatn-Medium' : 'Vazirmatn');
+    // Lalezar is the default document font and has only a Regular weight,
+    // so «ضخیم» is synthesized bold on Lalezar. Vazirmatn Medium stays as
+    // an explicit alternative.
+    _set(Attribute.font, weight == 1 ? 'Vazirmatn-Medium' : 'Lalezar');
     _set(Attribute.bold, weight == 2 ? true : null);
   }
 
@@ -257,7 +259,7 @@ class FormatPanel extends StatelessWidget {
                   Text(
                     'پیش‌نمایش',
                     style: TextStyle(
-                      fontFamily: 'Vazirmatn',
+                      fontFamily: 'Lalezar',
                       fontSize: 11.5,
                       color: p.muted,
                     ),
@@ -274,9 +276,7 @@ class FormatPanel extends StatelessWidget {
                       _ => TextAlign.right,
                     },
                     style: TextStyle(
-                      fontFamily: _weight == 1
-                          ? 'Vazirmatn-Medium'
-                          : 'Vazirmatn',
+                      fontFamily: _weight == 1 ? 'Vazirmatn-Medium' : 'Lalezar',
                       fontSize: _fontSize.clamp(12, 26),
                       height: _lineHeight,
                       fontWeight: _weight == 2
@@ -313,8 +313,8 @@ class FormatPanel extends StatelessWidget {
             Row(
               children: [
                 for (final (weight, label, w) in const [
-                  (0, 'وزیرمتن', FontWeight.w400),
-                  (1, 'متوسط', FontWeight.w500),
+                  (0, 'لاله‌زار', FontWeight.w400),
+                  (1, 'وزیرمتن متوسط', FontWeight.w500),
                   (2, 'ضخیم', FontWeight.w700),
                 ]) ...[
                   Expanded(
@@ -328,7 +328,7 @@ class FormatPanel extends StatelessWidget {
                             style: TextStyle(
                               fontFamily: weight == 1
                                   ? 'Vazirmatn-Medium'
-                                  : 'Vazirmatn',
+                                  : 'Lalezar',
                               fontSize: 24,
                               fontWeight: w,
                               color: p.text,
@@ -338,7 +338,7 @@ class FormatPanel extends StatelessWidget {
                           Text(
                             label,
                             style: TextStyle(
-                              fontFamily: 'Vazirmatn',
+                              fontFamily: 'Lalezar',
                               fontSize: 11.5,
                               color: p.muted,
                             ),
@@ -350,6 +350,15 @@ class FormatPanel extends StatelessWidget {
                   if (weight != 2) const SizedBox(width: 10),
                 ],
               ],
+            ),
+            const SizedBox(height: 8),
+            Text(
+              'لاله‌زار فونت پیش‌فرض سند است و فقط وزن معمولی دارد؛ «ضخیم» به‌صورت مصنوعی ساخته می‌شود.',
+              style: TextStyle(
+                fontFamily: 'Lalezar',
+                fontSize: 11.5,
+                color: p.muted,
+              ),
             ),
             const SizedBox(height: 18),
 
@@ -444,7 +453,7 @@ class FormatPanel extends StatelessWidget {
                           Text(
                             'آ',
                             style: TextStyle(
-                              fontFamily: 'Vazirmatn',
+                              fontFamily: 'Lalezar',
                               fontSize: size,
                               fontWeight: level == null
                                   ? FontWeight.w400
@@ -456,7 +465,7 @@ class FormatPanel extends StatelessWidget {
                           Text(
                             label,
                             style: TextStyle(
-                              fontFamily: 'Vazirmatn',
+                              fontFamily: 'Lalezar',
                               fontSize: 11.5,
                               color: p.muted,
                             ),
@@ -482,7 +491,7 @@ class FormatPanel extends StatelessWidget {
                         Text(
                           'نقل‌قول',
                           style: TextStyle(
-                            fontFamily: 'Vazirmatn',
+                            fontFamily: 'Lalezar',
                             fontSize: 11.5,
                             color: p.muted,
                           ),
@@ -520,7 +529,7 @@ class FormatPanel extends StatelessWidget {
                           Text(
                             label,
                             style: TextStyle(
-                              fontFamily: 'Vazirmatn',
+                              fontFamily: 'Lalezar',
                               fontSize: 11.5,
                               color: p.muted,
                             ),
@@ -600,7 +609,7 @@ class FormatPanel extends StatelessWidget {
               'تنها خانواده قلم موجود در اپ وزیرمتن است؛ کارت‌ها وزن‌های واقعی آن‌اند.',
               textAlign: TextAlign.center,
               style: TextStyle(
-                fontFamily: 'Vazirmatn',
+                fontFamily: 'Lalezar',
                 fontSize: 11,
                 color: p.muted.withValues(alpha: 0.8),
               ),
@@ -641,7 +650,7 @@ class _TypeRow extends StatelessWidget {
                 Text(
                   title,
                   style: TextStyle(
-                    fontFamily: 'Vazirmatn',
+                    fontFamily: 'Lalezar',
                     fontSize: 14.5,
                     fontWeight: FontWeight.w600,
                     color: p.text,
@@ -651,7 +660,7 @@ class _TypeRow extends StatelessWidget {
                   Text(
                     subtitle!,
                     style: TextStyle(
-                      fontFamily: 'Vazirmatn',
+                      fontFamily: 'Lalezar',
                       fontSize: 11.5,
                       color: p.muted,
                     ),

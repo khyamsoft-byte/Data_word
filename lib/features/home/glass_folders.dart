@@ -1,3 +1,6 @@
+import 'dart:math' as math;
+import 'dart:ui';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:hugeicons/hugeicons.dart';
@@ -8,14 +11,12 @@ import '../../core/persian.dart';
 import '../editor/soft_ui.dart';
 import '../library/library_cubit.dart';
 
-/// Glass folder cards for the dashboard, an independent Flutter take on
-/// the Glassmorphism Folder Cards reference Amir sent (2027-01-01):
-/// three layers — a back panel with a folder tab and gradient artwork,
-/// real document sheets peeking out of the pocket, and a frosted front
-/// panel. The front glass is faked with gradients/highlights (no
-/// BackdropFilter inside the scrolling grid, per ui-ux-pro-max
-/// performance priority); tap animates the sheets up into a fan and
-/// tilts the front panel, then the folder sheet opens.
+/// Glass folder cards rebuilt to Amir's Dart GlassFolderCard spec
+/// (2027-01-01): 340x272 base geometry + 54 headroom, exact back/front
+/// paths, procedural liquid art presets, real document sheets that lift
+/// and fan on open, bottom-hinged frosted front with a real
+/// BackdropFilter blur, keycap add/more buttons. Label is mirrored to
+/// bottom-right and keycaps to bottom-left for Persian RTL.
 
 typedef OpenDocCallback = void Function(WordDocumentModel doc);
 typedef NewInFolderCallback = void Function(DocumentFolder folder);
@@ -91,7 +92,7 @@ class FoldersSection extends StatelessWidget {
                               Text(
                                 'پوشه جدید',
                                 style: TextStyle(
-                                  fontFamily: 'Vazirmatn',
+                                  fontFamily: 'Lalezar',
                                   fontSize: 13,
                                   fontWeight: FontWeight.w700,
                                   color: isDark
@@ -124,7 +125,8 @@ class FoldersSection extends StatelessWidget {
                             child: GlassFolderCard(
                               folder: folder,
                               docs: state.docsInFolder(folder.id),
-                              onOpen: () => showFolderDocsSheet(
+                              onOpenDoc: onOpenDoc,
+                              onShowAll: () => showFolderDocsSheet(
                                 context,
                                 folder: folder,
                                 onOpenDoc: onOpenDoc,
@@ -177,7 +179,7 @@ class FoldersSection extends StatelessWidget {
         title: const Text('حذف پوشه'),
         content: Text(
           'پوشه «${folder.name}» حذف شود؟ سندهای داخل آن حذف نمی‌شوند و بدون پوشه می‌مانند.',
-          style: const TextStyle(fontFamily: 'Vazirmatn', height: 1.8),
+          style: const TextStyle(fontFamily: 'Lalezar', height: 1.8),
         ),
         actions: [
           TextButton(
@@ -221,7 +223,7 @@ class _EmptyFoldersCard extends StatelessWidget {
               'اولین پوشه را بسازید تا سندها مرتب شوند.',
               textAlign: TextAlign.center,
               style: TextStyle(
-                fontFamily: 'Vazirmatn',
+                fontFamily: 'Lalezar',
                 fontSize: 13.5,
                 color: p.muted,
                 height: 1.8,
@@ -290,7 +292,7 @@ Future<String?> showFolderNameDialog(
         title: Text(
           title,
           style: const TextStyle(
-            fontFamily: 'Vazirmatn',
+            fontFamily: 'Lalezar',
             fontWeight: FontWeight.w800,
             fontSize: 16,
           ),
@@ -313,7 +315,7 @@ Future<String?> showFolderNameDialog(
               borderSide: BorderSide(color: p.border),
             ),
           ),
-          style: const TextStyle(fontFamily: 'Vazirmatn'),
+          style: const TextStyle(fontFamily: 'Lalezar'),
         ),
         actions: [
           TextButton(
@@ -367,7 +369,7 @@ Future<void> showFolderDocsSheet(
                       Text(
                         '${Fa.digits(docs.length)} سند در این پوشه',
                         style: TextStyle(
-                          fontFamily: 'Vazirmatn',
+                          fontFamily: 'Lalezar',
                           fontSize: 12.5,
                           color: p.muted,
                         ),
@@ -391,7 +393,7 @@ Future<void> showFolderDocsSheet(
                                     Text(
                                       'این پوشه هنوز خالی است.',
                                       style: TextStyle(
-                                        fontFamily: 'Vazirmatn',
+                                        fontFamily: 'Lalezar',
                                         color: p.muted,
                                       ),
                                     ),
@@ -462,7 +464,7 @@ Future<void> showFolderDocsSheet(
                                                     overflow:
                                                         TextOverflow.ellipsis,
                                                     style: TextStyle(
-                                                      fontFamily: 'Vazirmatn',
+                                                      fontFamily: 'Lalezar',
                                                       fontSize: 14.5,
                                                       fontWeight:
                                                           FontWeight.w700,
@@ -475,7 +477,7 @@ Future<void> showFolderDocsSheet(
                                                     overflow:
                                                         TextOverflow.ellipsis,
                                                     style: TextStyle(
-                                                      fontFamily: 'Vazirmatn',
+                                                      fontFamily: 'Lalezar',
                                                       fontSize: 11.5,
                                                       color: p.muted,
                                                     ),
@@ -568,7 +570,7 @@ Future<void> showMoveToFolderSheet(
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: TextStyle(
-                        fontFamily: 'Vazirmatn',
+                        fontFamily: 'Lalezar',
                         fontSize: 14.5,
                         fontWeight: selected
                             ? FontWeight.w800
@@ -662,13 +664,19 @@ Future<void> showMoveToFolderSheet(
   );
 }
 
-/// One glass folder card. Tap fans the sheets out, then [onOpen] fires.
+/// One glass folder card, geometry and motion exactly as Amir's Dart
+/// GlassFolderCard: base 340x272 + 54 headroom, scaled to the grid cell.
+/// Tap opens (sheets lift and fan, front panel hinges forward) and the
+/// exposed sheets open their document; tap again closes. When the folder
+/// holds more documents than the four visible sheets, «همه اسناد» opens
+/// the full folder sheet.
 class GlassFolderCard extends StatefulWidget {
   const GlassFolderCard({
     super.key,
     required this.folder,
     required this.docs,
-    required this.onOpen,
+    required this.onOpenDoc,
+    required this.onShowAll,
     required this.onAdd,
     required this.onRename,
     required this.onDelete,
@@ -676,7 +684,8 @@ class GlassFolderCard extends StatefulWidget {
 
   final DocumentFolder folder;
   final List<WordDocumentModel> docs;
-  final VoidCallback onOpen;
+  final OpenDocCallback onOpenDoc;
+  final VoidCallback onShowAll;
   final VoidCallback onAdd;
   final VoidCallback onRename;
   final VoidCallback onDelete;
@@ -685,122 +694,529 @@ class GlassFolderCard extends StatefulWidget {
   State<GlassFolderCard> createState() => _GlassFolderCardState();
 }
 
+enum _FolderArt { aurora, ember, dusk, glacier, verdant }
+
 class _GlassFolderCardState extends State<GlassFolderCard>
     with SingleTickerProviderStateMixin {
-  late final AnimationController _controller = AnimationController(
-    vsync: this,
-    duration: const Duration(milliseconds: 300),
-  );
-  bool _opening = false;
+  static const double _baseW = 340;
+  static const double _baseH = 272;
+  static const double _headroom = 54;
+  static const double _frontTop = 74;
+  static const double _frontH = _baseH - _frontTop;
+  static const double _sheetW = 272;
+  static const double _sheetH = 184;
+  static const int _maxVisible = 4;
+
+  bool _open = false;
+  bool _hovered = false;
+  bool _pressed = false;
+  bool _dropping = false;
+  Offset _pointer = Offset.zero; // -1..1, mouse parallax only
+
+  late final AnimationController _bumpCtrl;
+  late final Animation<double> _bumpScaleX;
+  late final Animation<double> _bumpScaleY;
+
+  @override
+  void initState() {
+    super.initState();
+    _bumpCtrl = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 520),
+    );
+    _bumpScaleX = TweenSequence<double>([
+      TweenSequenceItem(tween: Tween(begin: 1.0, end: 1.022), weight: 35),
+      TweenSequenceItem(tween: Tween(begin: 1.022, end: 0.995), weight: 35),
+      TweenSequenceItem(tween: Tween(begin: 0.995, end: 1.0), weight: 30),
+    ]).animate(CurvedAnimation(parent: _bumpCtrl, curve: Curves.easeOutCubic));
+    _bumpScaleY = TweenSequence<double>([
+      TweenSequenceItem(tween: Tween(begin: 1.0, end: 0.972), weight: 35),
+      TweenSequenceItem(tween: Tween(begin: 0.972, end: 1.008), weight: 35),
+      TweenSequenceItem(tween: Tween(begin: 1.008, end: 1.0), weight: 30),
+    ]).animate(CurvedAnimation(parent: _bumpCtrl, curve: Curves.easeOutCubic));
+  }
 
   @override
   void dispose() {
-    _controller.dispose();
+    _bumpCtrl.dispose();
     super.dispose();
   }
 
-  Future<void> _tap() async {
-    if (_opening) return;
-    _opening = true;
-    final reduceMotion = MediaQuery.disableAnimationsOf(context);
-    if (!reduceMotion) {
-      await _controller.forward();
-      await Future<void>.delayed(const Duration(milliseconds: 90));
+  _FolderArt get _art {
+    const order = [
+      _FolderArt.verdant,
+      _FolderArt.aurora,
+      _FolderArt.glacier,
+      _FolderArt.dusk,
+      _FolderArt.ember,
+    ];
+    return order[widget.folder.seed.abs() % order.length];
+  }
+
+  void _toggleOpen() => setState(() => _open = !_open);
+
+  Future<void> _handleAdd(bool reduceMotion) async {
+    if (_dropping) return;
+    if (reduceMotion) {
+      widget.onAdd();
+      return;
     }
-    if (mounted) widget.onOpen();
-    if (mounted && !reduceMotion) {
-      await Future<void>.delayed(const Duration(milliseconds: 350));
-      if (mounted) await _controller.reverse();
-    }
-    _opening = false;
+    // New sheet drops into the pocket and the front panel bumps, then the
+    // editor opens with the new document inside this folder.
+    setState(() => _dropping = true);
+    _bumpCtrl.forward(from: 0);
+    await Future<void>.delayed(const Duration(milliseconds: 700));
+    if (!mounted) return;
+    setState(() => _dropping = false);
+    widget.onAdd();
+  }
+
+  double _fanSlot(int index, int count) =>
+      count <= 1 ? 0.0 : (index / (count - 1)) * 2.0 - 1.0;
+
+  Offset _seededJitter(int seed) {
+    final rng = math.Random(seed);
+    return Offset(
+      (rng.nextDouble() - 0.5) * 10,
+      (rng.nextDouble() - 0.5) * 3.2,
+    );
   }
 
   @override
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    final verdant = widget.folder.verdant;
-    final sheets = widget.docs.take(3).toList();
-    return Semantics(
-      button: true,
-      label: 'پوشه ${widget.folder.name}، ${Fa.digits(widget.docs.length)} سند',
-      child: SizedBox(
-        height: 218,
-        child: AnimatedBuilder(
-          animation: _controller,
-          builder: (context, _) {
-            final t = Curves.easeOutCubic.transform(_controller.value);
-            return Stack(
-              clipBehavior: Clip.none,
-              children: [
-                // Back panel with folder tab + gradient artwork.
-                Positioned.fill(
-                  top: 16,
-                  child: ClipPath(
-                    clipper: const _FolderBackClipper(),
-                    child: DecoratedBox(
-                      decoration: BoxDecoration(
-                        gradient: LinearGradient(
-                          begin: Alignment.topRight,
-                          end: Alignment.bottomLeft,
-                          colors: verdant
-                              ? const [
-                                  Color(0xFF2E6B52),
-                                  AppColors.emerald,
-                                  Color(0xFF173024),
-                                ]
-                              : (isDark
-                                    ? const [
-                                        Color(0xFF3A4A42),
-                                        Color(0xFF24352C),
-                                        Color(0xFF16241D),
-                                      ]
-                                    : const [
-                                        Color(0xFFF3EAD2),
-                                        Color(0xFFE7DFC8),
-                                        Color(0xFFD8D2BC),
-                                      ]),
-                        ),
-                      ),
+    final reduceMotion = MediaQuery.disableAnimationsOf(context);
+    final ink = isDark ? const Color(0xFFF5F5F7) : const Color(0xFF141416);
+    final inkSoft = ink.withValues(alpha: isDark ? 0.58 : 0.55);
+    final active = _hovered || _pressed;
+
+    // Motion parameters exactly as Amir's code: rest / hover / open.
+    final double hingeDeg = _open ? -24 : (active ? -11 : 0);
+    final double lift = _open ? -96 : (active ? -34 : 42);
+    final double spread = _open ? 40 : (active ? 8 : 0);
+    final double fanDeg = _open ? 5 : (active ? 1.4 : 0);
+    final double stackStep = _open ? 30 : (active ? 10 : 15);
+
+    // Newest document nearest the glass (front of the stack).
+    final visible = widget.docs.take(_maxVisible).toList().reversed.toList();
+    final metaLine = '${Fa.digits(widget.docs.length)} سند';
+
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final width = constraints.maxWidth;
+        final scale = width / _baseW;
+        return RepaintBoundary(
+          child: Semantics(
+            button: true,
+            label:
+                'پوشه ${widget.folder.name}، ${Fa.digits(widget.docs.length)} سند',
+            child: SizedBox(
+              width: width,
+              height: (_baseH + _headroom) * scale,
+              child: Transform.scale(
+                scale: scale,
+                alignment: Alignment.topLeft,
+                child: SizedBox(
+                  width: _baseW,
+                  height: _baseH + _headroom,
+                  child: MouseRegion(
+                    onEnter: (e) {
+                      if (e.kind == PointerDeviceKind.mouse) {
+                        setState(() => _hovered = true);
+                      }
+                    },
+                    onExit: (_) => setState(() {
+                      _hovered = false;
+                      _pointer = Offset.zero;
+                    }),
+                    onHover: (event) {
+                      if (event.kind != PointerDeviceKind.mouse ||
+                          reduceMotion) {
+                        return;
+                      }
+                      final nx = (event.localPosition.dx / _baseW) * 2 - 1;
+                      final ny =
+                          (event.localPosition.dy / (_baseH + _headroom)) * 2 -
+                          1;
+                      setState(
+                        () =>
+                            _pointer = Offset(nx.clamp(-1, 1), ny.clamp(-1, 1)),
+                      );
+                    },
+                    child: Transform(
+                      alignment: Alignment.center,
+                      transform: Matrix4.identity()
+                        ..setEntry(3, 2, 0.0007)
+                        ..rotateX(_pointer.dy * -0.05)
+                        ..rotateY(_pointer.dx * 0.07),
                       child: Stack(
+                        clipBehavior: Clip.none,
                         children: [
+                          // Soft ambient shadow.
                           Positioned(
-                            left: -24,
-                            top: -30,
-                            child: Container(
-                              width: 110,
-                              height: 110,
+                            left: 18 - _pointer.dx * 8,
+                            right: 18 + _pointer.dx * 8,
+                            bottom: -6,
+                            height: 60,
+                            child: DecoratedBox(
                               decoration: BoxDecoration(
-                                shape: BoxShape.circle,
-                                gradient: RadialGradient(
-                                  colors: [
-                                    (verdant
-                                            ? AppColors.goldDark
-                                            : Colors.white)
-                                        .withValues(alpha: 0.5),
-                                    Colors.transparent,
+                                borderRadius: BorderRadius.circular(40),
+                                boxShadow: [
+                                  BoxShadow(
+                                    color: Colors.black.withValues(
+                                      alpha: isDark ? 0.62 : 0.28,
+                                    ),
+                                    blurRadius: 28,
+                                    spreadRadius: -4,
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ),
+
+                          // Layer 1: back panel, curved tab, liquid art.
+                          Positioned(
+                            left: 0,
+                            top: _headroom,
+                            width: _baseW,
+                            height: _baseH,
+                            child: GestureDetector(
+                              onTap: _toggleOpen,
+                              child: ClipPath(
+                                clipper: const _BackFolderClipper(),
+                                child: Stack(
+                                  fit: StackFit.expand,
+                                  children: [
+                                    Transform.translate(
+                                      offset: Offset(
+                                        _pointer.dx * -7,
+                                        _pointer.dy * -6,
+                                      ),
+                                      child: CustomPaint(
+                                        painter: _LiquidArtPainter(
+                                          preset: _art,
+                                          seed: widget.folder.seed,
+                                        ),
+                                      ),
+                                    ),
+                                    const DecoratedBox(
+                                      decoration: BoxDecoration(
+                                        gradient: LinearGradient(
+                                          begin: Alignment.topCenter,
+                                          end: Alignment.bottomCenter,
+                                          stops: [0, 0.25, 1],
+                                          colors: [
+                                            Color(0x38FFFFFF),
+                                            Color(0x00FFFFFF),
+                                            Color(0x00FFFFFF),
+                                          ],
+                                        ),
+                                      ),
+                                    ),
                                   ],
                                 ),
                               ),
                             ),
                           ),
                           Positioned(
-                            right: -18,
-                            bottom: -34,
-                            child: Container(
-                              width: 120,
-                              height: 120,
-                              decoration: BoxDecoration(
-                                shape: BoxShape.circle,
-                                gradient: RadialGradient(
-                                  colors: [
-                                    (verdant
-                                            ? const Color(0xFF7FB69A)
-                                            : AppColors.goldLight)
-                                        .withValues(alpha: 0.4),
-                                    Colors.transparent,
-                                  ],
+                            left: 0,
+                            top: _headroom,
+                            width: _baseW,
+                            height: _baseH,
+                            child: IgnorePointer(
+                              child: CustomPaint(
+                                painter: _RimPainter(
+                                  pathBuilder: _buildBackPath,
+                                  color: Colors.white.withValues(
+                                    alpha: isDark ? 0.16 : 0.45,
+                                  ),
+                                  strokeWidth: 1.0,
                                 ),
                               ),
+                            ),
+                          ),
+
+                          // Layer 2: real document sheets in the pocket.
+                          if (visible.isEmpty)
+                            for (var v = 0; v < 2; v++)
+                              _sheetPositioned(
+                                key: ValueKey('blank-$v'),
+                                index: v,
+                                count: 2,
+                                lift: lift,
+                                spread: spread,
+                                fanDeg: fanDeg,
+                                stackStep: stackStep,
+                                reduceMotion: reduceMotion,
+                                child: _FolderSheet(
+                                  doc: null,
+                                  isDark: isDark,
+                                  interactive: false,
+                                  onTap: null,
+                                ),
+                              )
+                          else
+                            for (var v = 0; v < visible.length; v++)
+                              _sheetPositioned(
+                                key: ValueKey('sheet-${visible[v].id}'),
+                                index: v,
+                                count: visible.length,
+                                lift: lift,
+                                spread: spread,
+                                fanDeg: fanDeg,
+                                stackStep: stackStep,
+                                reduceMotion: reduceMotion,
+                                jitterSeed: visible[v].id.hashCode,
+                                child: _FolderSheet(
+                                  doc: visible[v],
+                                  isDark: isDark,
+                                  interactive: _open,
+                                  onTap: () => widget.onOpenDoc(visible[v]),
+                                ),
+                              ),
+
+                          // Dropping sheet while a new document is added.
+                          if (_dropping)
+                            Positioned(
+                              left: 34,
+                              top: _headroom + 96 + 42,
+                              width: _sheetW,
+                              height: _sheetH,
+                              child: TweenAnimationBuilder<double>(
+                                duration: const Duration(milliseconds: 650),
+                                curve: Curves.easeOutCubic,
+                                tween: Tween(begin: 0, end: 1),
+                                builder: (context, t, child) {
+                                  return Opacity(
+                                    opacity: t.clamp(0, 1),
+                                    child: Transform.translate(
+                                      offset: Offset(0, -190 * (1 - t)),
+                                      child: Transform.rotate(
+                                        angle: -0.12 * (1 - t),
+                                        alignment: Alignment.bottomCenter,
+                                        child: child,
+                                      ),
+                                    ),
+                                  );
+                                },
+                                child: _FolderSheet(
+                                  doc: null,
+                                  isDark: isDark,
+                                  interactive: false,
+                                  onTap: null,
+                                ),
+                              ),
+                            ),
+
+                          // Layer 3: frosted glass front, bottom hinge.
+                          Positioned(
+                            left: 0,
+                            top: _headroom + _frontTop,
+                            width: _baseW,
+                            height: _frontH,
+                            child: AnimatedBuilder(
+                              animation: _bumpCtrl,
+                              builder: (context, child) {
+                                return Transform(
+                                  alignment: Alignment.bottomCenter,
+                                  transform: Matrix4.diagonal3Values(
+                                    _bumpScaleX.value,
+                                    _bumpScaleY.value,
+                                    1.0,
+                                  ),
+                                  child: child,
+                                );
+                              },
+                              child: TweenAnimationBuilder<double>(
+                                duration: Duration(
+                                  milliseconds: reduceMotion ? 0 : 520,
+                                ),
+                                curve: Curves.easeOutBack,
+                                tween: Tween(end: hingeDeg * math.pi / 180),
+                                builder: (context, rad, child) {
+                                  return Transform(
+                                    alignment: Alignment.bottomCenter,
+                                    transform: Matrix4.identity()
+                                      ..setEntry(3, 2, 0.0013)
+                                      ..rotateX(rad),
+                                    child: child,
+                                  );
+                                },
+                                child: GestureDetector(
+                                  onTap: _toggleOpen,
+                                  onTapDown: (_) =>
+                                      setState(() => _pressed = true),
+                                  onTapUp: (_) =>
+                                      setState(() => _pressed = false),
+                                  onTapCancel: () =>
+                                      setState(() => _pressed = false),
+                                  behavior: HitTestBehavior.opaque,
+                                  child: ClipPath(
+                                    clipper: const _FrontFolderClipper(),
+                                    child: BackdropFilter(
+                                      filter: ImageFilter.blur(
+                                        sigmaX: 22,
+                                        sigmaY: 22,
+                                      ),
+                                      child: Stack(
+                                        fit: StackFit.expand,
+                                        children: [
+                                          DecoratedBox(
+                                            decoration: BoxDecoration(
+                                              gradient: LinearGradient(
+                                                begin: Alignment.topCenter,
+                                                end: Alignment.bottomCenter,
+                                                stops: const [0.0, 0.44, 1.0],
+                                                colors: isDark
+                                                    ? const [
+                                                        Color(0x2E121214),
+                                                        Color(0x9E0E0E10),
+                                                        Color(0xF008080A),
+                                                      ]
+                                                    : const [
+                                                        Color(0x29FFFFFF),
+                                                        Color(0x80FFFFFF),
+                                                        Color(0xEDFCFCFC),
+                                                      ],
+                                              ),
+                                            ),
+                                          ),
+                                          DecoratedBox(
+                                            decoration: BoxDecoration(
+                                              gradient: RadialGradient(
+                                                center: Alignment(
+                                                  _pointer.dx * 0.7,
+                                                  -0.4 + _pointer.dy * 0.5,
+                                                ),
+                                                radius: 0.9,
+                                                colors: [
+                                                  Colors.white.withValues(
+                                                    alpha: isDark ? 0.14 : 0.42,
+                                                  ),
+                                                  Colors.transparent,
+                                                ],
+                                              ),
+                                            ),
+                                          ),
+                                          CustomPaint(
+                                            painter: _RimPainter(
+                                              pathBuilder: _buildFrontPath,
+                                              color: Colors.white.withValues(
+                                                alpha: isDark ? 0.28 : 0.72,
+                                              ),
+                                              strokeWidth: 2.0,
+                                            ),
+                                          ),
+                                          _buildLabel(ink, inkSoft, metaLine),
+                                        ],
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ),
+
+                          // «همه اسناد» when more docs than visible sheets.
+                          if (_open && widget.docs.length > _maxVisible)
+                            Positioned(
+                              left: 10,
+                              top: 8,
+                              child: Material(
+                                color:
+                                    (isDark
+                                            ? const Color(0xFF1C1C20)
+                                            : Colors.white)
+                                        .withValues(alpha: 0.85),
+                                borderRadius: BorderRadius.circular(999),
+                                child: InkWell(
+                                  borderRadius: BorderRadius.circular(999),
+                                  onTap: widget.onShowAll,
+                                  child: Padding(
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 14,
+                                      vertical: 8,
+                                    ),
+                                    child: Text(
+                                      'همه اسناد (${Fa.digits(widget.docs.length)})',
+                                      style: TextStyle(
+                                        fontFamily: 'Lalezar',
+                                        fontSize: 13,
+                                        fontWeight: FontWeight.w700,
+                                        color: ink,
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            ),
+
+                          // Keycaps, mirrored to bottom-left for RTL:
+                          // + adds a document, … renames/deletes.
+                          Positioned(
+                            left: 22,
+                            bottom: 22,
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                _KeycapButton(
+                                  isDark: isDark,
+                                  solid: true,
+                                  tooltip:
+                                      'سند جدید در پوشه ${widget.folder.name}',
+                                  onTap: () => _handleAdd(reduceMotion),
+                                  child: HugeIcon(
+                                    icon: HugeIcons.strokeRoundedPlusSign,
+                                    size: 28,
+                                    color: isDark
+                                        ? const Color(0xFF111113)
+                                        : Colors.white,
+                                  ),
+                                ),
+                                const SizedBox(width: 10),
+                                PopupMenuButton<String>(
+                                  tooltip:
+                                      'گزینه‌های پوشه ${widget.folder.name}',
+                                  offset: const Offset(0, -120),
+                                  shape: RoundedRectangleBorder(
+                                    borderRadius: BorderRadius.circular(16),
+                                  ),
+                                  onSelected: (value) {
+                                    if (value == 'rename') {
+                                      widget.onRename();
+                                    } else if (value == 'delete') {
+                                      widget.onDelete();
+                                    }
+                                  },
+                                  itemBuilder: (context) => const [
+                                    PopupMenuItem<String>(
+                                      value: 'rename',
+                                      child: Text('تغییر نام پوشه'),
+                                    ),
+                                    PopupMenuItem<String>(
+                                      value: 'delete',
+                                      child: Text(
+                                        'حذف پوشه',
+                                        style: TextStyle(
+                                          color: Color(0xFFD92D20),
+                                        ),
+                                      ),
+                                    ),
+                                  ],
+                                  child: _KeycapButton(
+                                    isDark: isDark,
+                                    solid: false,
+                                    child: HugeIcon(
+                                      icon:
+                                          HugeIcons.strokeRoundedMoreHorizontal,
+                                      size: 28,
+                                      color: isDark
+                                          ? const Color(0xFFF5F5F7)
+                                          : const Color(0xFF111113),
+                                    ),
+                                  ),
+                                ),
+                              ],
                             ),
                           ),
                         ],
@@ -808,298 +1224,270 @@ class _GlassFolderCardState extends State<GlassFolderCard>
                     ),
                   ),
                 ),
-                // Real document sheets peeking out of the pocket.
-                for (var i = 0; i < 3; i++)
-                  _sheet(
-                    index: i,
-                    t: t,
-                    title: i < sheets.length ? sheets[i].title : null,
-                    isDark: isDark,
-                  ),
-                // Frosted front glass (fake glass: gradient + rim, no blur).
-                Positioned(
-                  left: 0,
-                  right: 0,
-                  top: 92,
-                  bottom: 0,
-                  child: Transform(
-                    alignment: Alignment.bottomCenter,
-                    transform: Matrix4.identity()
-                      ..setEntry(3, 2, 0.0012)
-                      ..rotateX(-0.16 * t),
-                    child: ClipPath(
-                      clipper: const _FolderFrontClipper(),
-                      child: DecoratedBox(
-                        decoration: BoxDecoration(
-                          gradient: LinearGradient(
-                            begin: Alignment.topCenter,
-                            end: Alignment.bottomCenter,
-                            colors: isDark
-                                ? [
-                                    Colors.white.withValues(alpha: 0.16),
-                                    const Color(0xFF0C1F1A)
-                                        .withValues(alpha: 0.72),
-                                    const Color(0xFF081511)
-                                        .withValues(alpha: 0.96),
-                                  ]
-                                : [
-                                    Colors.white.withValues(alpha: 0.38),
-                                    Colors.white.withValues(alpha: 0.72),
-                                    Colors.white.withValues(alpha: 0.96),
-                                  ],
-                          ),
-                        ),
-                        child: Stack(
-                          children: [
-                            // Top highlight streak (crystal edge light).
-                            Positioned(
-                              top: 0,
-                              left: 18,
-                              right: 18,
-                              child: Container(
-                                height: 1.6,
-                                decoration: BoxDecoration(
-                                  gradient: LinearGradient(
-                                    colors: [
-                                      Colors.transparent,
-                                      Colors.white.withValues(alpha: 0.95),
-                                      Colors.transparent,
-                                    ],
-                                  ),
-                                ),
-                              ),
-                            ),
-                            Positioned.fill(
-                              child: CustomPaint(
-                                painter: _FrontRimPainter(isDark: isDark),
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ),
-                  ),
-                ),
-                // Whole-card tap target under the action buttons.
-                Positioned.fill(
-                  child: Material(
-                    color: Colors.transparent,
-                    child: InkWell(
-                      borderRadius: BorderRadius.circular(24),
-                      onTap: _tap,
-                    ),
-                  ),
-                ),
-                // Label + count on the front glass.
-                Positioned(
-                  right: 16,
-                  bottom: 16,
-                  left: 76,
-                  child: IgnorePointer(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Text(
-                          widget.folder.name,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: TextStyle(
-                            fontFamily: 'Vazirmatn',
-                            fontSize: 16,
-                            fontWeight: FontWeight.w800,
-                            color: isDark
-                                ? AppColors.onEmerald
-                                : const Color(0xFF1E2A23),
-                          ),
-                        ),
-                        const SizedBox(height: 2),
-                        Text(
-                          '${Fa.digits(widget.docs.length)} سند',
-                          style: TextStyle(
-                            fontFamily: 'Vazirmatn',
-                            fontSize: 12,
-                            fontWeight: FontWeight.w600,
-                            color: isDark
-                                ? const Color(0xFFB7C9BE)
-                                : const Color(0xFF4C554C),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
-                // + key: new document inside this folder.
-                Positioned(
-                  left: 14,
-                  bottom: 14,
-                  child: Semantics(
-                    button: true,
-                    label: 'سند جدید در پوشه ${widget.folder.name}',
-                    child: Material(
-                      color: isDark ? AppColors.onEmerald : AppColors.emerald,
-                      borderRadius: BorderRadius.circular(16),
-                      elevation: 3,
-                      shadowColor: Colors.black.withValues(alpha: 0.35),
-                      child: InkWell(
-                        borderRadius: BorderRadius.circular(16),
-                        onTap: widget.onAdd,
-                        child: SizedBox(
-                          width: 48,
-                          height: 48,
-                          child: Center(
-                            child: HugeIcon(
-                              icon: HugeIcons.strokeRoundedPlusSign,
-                              size: 23,
-                              color: isDark
-                                  ? AppColors.emerald
-                                  : AppColors.onEmerald,
-                            ),
-                          ),
-                        ),
-                      ),
-                    ),
-                  ),
-                ),
-                // … menu: rename / delete folder.
-                Positioned(
-                  left: 8,
-                  top: 34,
-                  child: Semantics(
-                    button: true,
-                    label: 'گزینه‌های پوشه ${widget.folder.name}',
-                    child: PopupMenuButton<String>(
-                      tooltip: 'گزینه‌های پوشه',
-                      padding: EdgeInsets.zero,
-                      constraints: const BoxConstraints(
-                        minWidth: 44,
-                        minHeight: 44,
-                      ),
-                      icon: Container(
-                        width: 38,
-                        height: 38,
-                        decoration: BoxDecoration(
-                          color: Colors.white.withValues(
-                            alpha: isDark ? 0.16 : 0.55,
-                          ),
-                          borderRadius: BorderRadius.circular(13),
-                          border: Border.all(
-                            color: Colors.white.withValues(alpha: 0.7),
-                          ),
-                        ),
-                        child: Center(
-                          child: HugeIcon(
-                            icon: HugeIcons.strokeRoundedMoreHorizontal,
-                            size: 20,
-                            color: isDark
-                                ? AppColors.onEmerald
-                                : const Color(0xFF2A332B),
-                          ),
-                        ),
-                      ),
-                      onSelected: (value) {
-                        if (value == 'rename') widget.onRename();
-                        if (value == 'delete') widget.onDelete();
-                      },
-                      itemBuilder: (_) => const [
-                        PopupMenuItem(
-                          value: 'rename',
-                          child: Text('تغییر نام پوشه'),
-                        ),
-                        PopupMenuItem(value: 'delete', child: Text('حذف پوشه')),
-                      ],
-                    ),
-                  ),
-                ),
-              ],
-            );
-          },
-        ),
+              ),
+            ),
+          ),
+        );
+      },
+    );
+  }
+
+  Widget _sheetPositioned({
+    required Key key,
+    required int index,
+    required int count,
+    required double lift,
+    required double spread,
+    required double fanDeg,
+    required double stackStep,
+    required bool reduceMotion,
+    required Widget child,
+    int jitterSeed = 0,
+  }) {
+    final slot = _fanSlot(index, count);
+    final depth = count - 1 - index;
+    final jitter = _seededJitter(jitterSeed + index);
+    final dx = jitter.dx + slot * spread;
+    final dy = lift - depth * stackStep;
+    final angle = (jitter.dy + slot * fanDeg) * math.pi / 180;
+    return AnimatedPositioned(
+      key: key,
+      duration: Duration(milliseconds: reduceMotion ? 0 : 550),
+      curve: Curves.easeOutBack,
+      left: 34 + dx,
+      top: _headroom + 96 + dy,
+      width: _sheetW,
+      height: _sheetH,
+      child: AnimatedRotation(
+        duration: Duration(milliseconds: reduceMotion ? 0 : 520),
+        curve: Curves.easeOutBack,
+        turns: angle / (2 * math.pi),
+        alignment: Alignment.bottomCenter,
+        child: child,
       ),
     );
   }
 
-  Widget _sheet({
-    required int index,
-    required double t,
-    required String? title,
-    required bool isDark,
-  }) {
-    // index 0 = front-most sheet (newest), 2 = back sheet.
-    final slot = index - 1; // -1, 0, 1
-    final restTop = 44.0 + index * 7;
-    final lift = 30.0 * t;
+  /// Label mirrored to bottom-right for Persian RTL.
+  Widget _buildLabel(Color ink, Color inkSoft, String metaLine) {
     return Positioned(
-      left: 22 + index * 5,
-      right: 22 + index * 5,
-      top: restTop - lift,
-      height: 118,
-      child: Transform.translate(
-        offset: Offset(slot * 20 * t, 0),
-        child: Transform.rotate(
-          angle: (slot * 0.035) + (slot * 0.10 * t),
-          alignment: Alignment.bottomCenter,
-          child: Container(
-            padding: const EdgeInsets.fromLTRB(12, 9, 12, 8),
-            decoration: BoxDecoration(
-              color: isDark ? const Color(0xFF24352C) : Colors.white,
-              borderRadius: BorderRadius.circular(14),
-              border: Border.all(
-                color: isDark
-                    ? Colors.white.withValues(alpha: 0.14)
-                    : Colors.black.withValues(alpha: 0.07),
-              ),
-              boxShadow: [
-                BoxShadow(
-                  color: Colors.black.withValues(alpha: isDark ? 0.4 : 0.14),
-                  blurRadius: 12,
-                  offset: const Offset(0, 5),
-                ),
-              ],
+      right: 28,
+      bottom: 32,
+      width: 150,
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            widget.folder.name,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: TextStyle(
+              fontFamily: 'Lalezar',
+              fontSize: 18,
+              fontWeight: FontWeight.w500,
+              height: 1.15,
+              color: ink,
             ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
+          ),
+          const SizedBox(height: 4),
+          AnimatedSwitcher(
+            duration: const Duration(milliseconds: 280),
+            transitionBuilder: (child, anim) => FadeTransition(
+              opacity: anim,
+              child: SlideTransition(
+                position: Tween<Offset>(
+                  begin: const Offset(0, 0.35),
+                  end: Offset.zero,
+                ).animate(anim),
+                child: child,
+              ),
+            ),
+            child: Text(
+              metaLine,
+              key: ValueKey(metaLine),
+              style: TextStyle(
+                fontFamily: 'Lalezar',
+                fontSize: 12,
+                color: inkSoft,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _KeycapButton extends StatelessWidget {
+  const _KeycapButton({
+    required this.isDark,
+    required this.solid,
+    required this.child,
+    this.onTap,
+    this.tooltip,
+  });
+
+  final bool isDark;
+  final bool solid;
+  final Widget child;
+  final VoidCallback? onTap;
+  final String? tooltip;
+
+  @override
+  Widget build(BuildContext context) {
+    final box = Container(
+      width: 58,
+      height: 58,
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(18),
+        gradient: solid
+            ? LinearGradient(
+                begin: Alignment.topCenter,
+                end: Alignment.bottomCenter,
+                colors: isDark
+                    ? const [Colors.white, Color(0xFFD2D2D6)]
+                    : const [Color(0xFF3A3A3F), Color(0xFF050506)],
+              )
+            : LinearGradient(
+                begin: Alignment.topCenter,
+                end: Alignment.bottomCenter,
+                colors: isDark
+                    ? const [Color(0x29FFFFFF), Color(0x10FFFFFF)]
+                    : const [Color(0xEBFFFFFF), Color(0xD1E2E2E6)],
+              ),
+        border: Border.all(
+          color: solid
+              ? Colors.black.withValues(alpha: isDark ? 0.3 : 0.75)
+              : (isDark ? Colors.white24 : Colors.black12),
+        ),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withValues(alpha: solid ? 0.38 : 0.18),
+            blurRadius: solid ? 18 : 12,
+            offset: const Offset(0, 8),
+          ),
+        ],
+      ),
+      child: Center(child: child),
+    );
+
+    final wrapped = onTap == null
+        ? box
+        : Material(
+            color: Colors.transparent,
+            child: InkWell(
+              borderRadius: BorderRadius.circular(18),
+              onTap: onTap,
+              child: box,
+            ),
+          );
+
+    return tooltip == null
+        ? wrapped
+        : Tooltip(message: tooltip!, child: wrapped);
+  }
+}
+
+/// One document sheet: real title + word count, paper lines when blank.
+class _FolderSheet extends StatelessWidget {
+  const _FolderSheet({
+    required this.doc,
+    required this.isDark,
+    required this.interactive,
+    required this.onTap,
+  });
+
+  final WordDocumentModel? doc;
+  final bool isDark;
+  final bool interactive;
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final textColor = isDark
+        ? const Color(0xFFFAFAFA)
+        : const Color(0xFF18181B);
+    return IgnorePointer(
+      ignoring: !interactive,
+      child: GestureDetector(
+        onTap: onTap,
+        child: Container(
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(16),
+            boxShadow: [
+              BoxShadow(
+                color: Colors.black.withValues(alpha: isDark ? 0.55 : 0.22),
+                blurRadius: 20,
+                offset: const Offset(0, 10),
+              ),
+            ],
+          ),
+          child: ClipRRect(
+            borderRadius: BorderRadius.circular(16),
+            child: Stack(
+              fit: StackFit.expand,
               children: [
-                if (title != null)
-                  Text(
-                    title,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                      fontFamily: 'Vazirmatn',
-                      fontSize: 11,
-                      fontWeight: FontWeight.w700,
-                      color: isDark
-                          ? AppColors.onEmerald
-                          : const Color(0xFF2A332B),
-                    ),
-                  )
-                else
-                  Container(
-                    width: 52,
-                    height: 7,
-                    decoration: BoxDecoration(
-                      color: (isDark ? Colors.white : Colors.black).withValues(
-                        alpha: 0.14,
-                      ),
-                      borderRadius: BorderRadius.circular(999),
+                DecoratedBox(
+                  decoration: BoxDecoration(
+                    gradient: LinearGradient(
+                      begin: Alignment.topCenter,
+                      end: Alignment.bottomCenter,
+                      colors: isDark
+                          ? const [Color(0xFF2C2C30), Color(0xFF1C1C1F)]
+                          : const [Colors.white, Color(0xFFF2F2F0)],
                     ),
                   ),
-                const SizedBox(height: 7),
-                for (final w in const [0.92, 0.78, 0.55])
-                  Padding(
-                    padding: const EdgeInsets.only(bottom: 6),
-                    child: FractionallySizedBox(
-                      alignment: Alignment.centerRight,
-                      widthFactor: w,
-                      child: Container(
-                        height: 5,
-                        decoration: BoxDecoration(
-                          color: (isDark ? Colors.white : Colors.black)
-                              .withValues(alpha: 0.09),
-                          borderRadius: BorderRadius.circular(999),
+                ),
+                Positioned(
+                  left: 14,
+                  right: 14,
+                  top: 40,
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      _paperLine(0.86, 9, strong: true),
+                      const SizedBox(height: 11),
+                      _paperLine(0.92, 5),
+                      const SizedBox(height: 9),
+                      _paperLine(0.64, 5),
+                      const SizedBox(height: 9),
+                      _paperLine(0.88, 5),
+                      const SizedBox(height: 9),
+                      _paperLine(0.42, 5),
+                    ],
+                  ),
+                ),
+                if (doc != null)
+                  Positioned(
+                    left: 14,
+                    right: 14,
+                    top: 11,
+                    child: Row(
+                      children: [
+                        Expanded(
+                          child: Text(
+                            doc!.title,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              fontFamily: 'Lalezar',
+                              fontSize: 12.5,
+                              fontWeight: FontWeight.w600,
+                              color: textColor,
+                            ),
+                          ),
                         ),
-                      ),
+                        const SizedBox(width: 8),
+                        Text(
+                          '${Fa.digits(doc!.wordCount)} واژه',
+                          style: TextStyle(
+                            fontFamily: 'Lalezar',
+                            fontSize: 10,
+                            color: textColor.withValues(alpha: 0.65),
+                          ),
+                        ),
+                      ],
                     ),
                   ),
               ],
@@ -1109,89 +1497,187 @@ class _GlassFolderCardState extends State<GlassFolderCard>
       ),
     );
   }
-}
 
-/// Back panel outline: folder tab raised on the right (RTL start side).
-class _FolderBackClipper extends CustomClipper<Path> {
-  const _FolderBackClipper();
-
-  @override
-  Path getClip(Size size) {
-    final w = size.width;
-    final h = size.height;
-    const r = 24.0;
-    return Path()
-      ..moveTo(r, 26)
-      ..lineTo(w * 0.42, 26)
-      ..quadraticBezierTo(w * 0.52, 26, w * 0.56, 10)
-      ..quadraticBezierTo(w * 0.58, 0, w * 0.66, 0)
-      ..lineTo(w - r, 0)
-      ..quadraticBezierTo(w, 0, w, r)
-      ..lineTo(w, h - r)
-      ..quadraticBezierTo(w, h, w - r, h)
-      ..lineTo(r, h)
-      ..quadraticBezierTo(0, h, 0, h - r)
-      ..lineTo(0, 26 + r)
-      ..quadraticBezierTo(0, 26, r, 26)
-      ..close();
+  Widget _paperLine(double factor, double height, {bool strong = false}) {
+    return FractionallySizedBox(
+      widthFactor: factor,
+      child: Container(
+        height: height,
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(3),
+          color: (isDark ? Colors.white : const Color(0xFF18181B)).withValues(
+            alpha: strong ? 0.15 : 0.08,
+          ),
+        ),
+      ),
+    );
   }
-
-  @override
-  bool shouldReclip(_FolderBackClipper old) => false;
 }
 
-/// Front glass outline: pocket edge dipping in the middle.
-class _FolderFrontClipper extends CustomClipper<Path> {
-  const _FolderFrontClipper();
+// ============================================================================
+// Folder geometry & procedural liquid art (exact paths/palettes from code)
+// ============================================================================
 
-  @override
-  Path getClip(Size size) {
-    final w = size.width;
-    final h = size.height;
-    const r = 24.0;
-    return Path()
-      ..moveTo(r, 0)
-      ..lineTo(w * 0.34, 0)
-      ..quadraticBezierTo(w * 0.46, 0, w * 0.52, 16)
-      ..quadraticBezierTo(w * 0.56, 26, w * 0.68, 26)
-      ..lineTo(w - r, 26)
-      ..quadraticBezierTo(w, 26, w, 26 + r)
-      ..lineTo(w, h - r)
-      ..quadraticBezierTo(w, h, w - r, h)
-      ..lineTo(r, h)
-      ..quadraticBezierTo(0, h, 0, h - r)
-      ..lineTo(0, r)
-      ..quadraticBezierTo(0, 0, r, 0)
-      ..close();
-  }
-
-  @override
-  bool shouldReclip(_FolderFrontClipper old) => false;
+Path _buildBackPath(Size size) {
+  final w = size.width;
+  final h = size.height;
+  return Path()
+    ..moveTo(0, 56)
+    ..arcToPoint(const Offset(22, 34), radius: const Radius.circular(22))
+    ..lineTo(146, 34)
+    ..cubicTo(170, 34, 172, 0, 198, 0)
+    ..lineTo(w - 22, 0)
+    ..arcToPoint(Offset(w, 22), radius: const Radius.circular(22))
+    ..lineTo(w, h - 22)
+    ..arcToPoint(Offset(w - 22, h), radius: const Radius.circular(22))
+    ..lineTo(22, h)
+    ..arcToPoint(Offset(0, h - 22), radius: const Radius.circular(22))
+    ..close();
 }
 
-class _FrontRimPainter extends CustomPainter {
-  const _FrontRimPainter({required this.isDark});
+Path _buildFrontPath(Size size) {
+  final w = size.width;
+  final h = size.height;
+  return Path()
+    ..moveTo(0, 22)
+    ..arcToPoint(const Offset(22, 0), radius: const Radius.circular(22))
+    ..lineTo(118, 0)
+    ..cubicTo(144, 0, 146, 32, 172, 32)
+    ..lineTo(w - 22, 32)
+    ..arcToPoint(Offset(w, 54), radius: const Radius.circular(22))
+    ..lineTo(w, h - 22)
+    ..arcToPoint(Offset(w - 22, h), radius: const Radius.circular(22))
+    ..lineTo(22, h)
+    ..arcToPoint(Offset(0, h - 22), radius: const Radius.circular(22))
+    ..close();
+}
 
-  final bool isDark;
+class _BackFolderClipper extends CustomClipper<Path> {
+  const _BackFolderClipper();
+  @override
+  Path getClip(Size size) => _buildBackPath(size);
+  @override
+  bool shouldReclip(covariant CustomClipper<Path> oldClipper) => false;
+}
+
+class _FrontFolderClipper extends CustomClipper<Path> {
+  const _FrontFolderClipper();
+  @override
+  Path getClip(Size size) => _buildFrontPath(size);
+  @override
+  bool shouldReclip(covariant CustomClipper<Path> oldClipper) => false;
+}
+
+class _RimPainter extends CustomPainter {
+  const _RimPainter({
+    required this.pathBuilder,
+    required this.color,
+    required this.strokeWidth,
+  });
+
+  final Path Function(Size) pathBuilder;
+  final Color color;
+  final double strokeWidth;
 
   @override
   void paint(Canvas canvas, Size size) {
-    final path = const _FolderFrontClipper().getClip(size);
     final paint = Paint()
       ..style = PaintingStyle.stroke
-      ..strokeWidth = 1.4
-      ..shader = LinearGradient(
-        begin: Alignment.topCenter,
-        end: Alignment.bottomCenter,
-        colors: [
-          Colors.white.withValues(alpha: isDark ? 0.55 : 0.95),
-          Colors.white.withValues(alpha: isDark ? 0.18 : 0.4),
-          Colors.white.withValues(alpha: isDark ? 0.08 : 0.2),
-        ],
-      ).createShader(Offset.zero & size);
-    canvas.drawPath(path, paint);
+      ..strokeWidth = strokeWidth
+      ..color = color;
+    canvas.drawPath(pathBuilder(size), paint);
   }
 
   @override
-  bool shouldRepaint(_FrontRimPainter old) => old.isDark != isDark;
+  bool shouldRepaint(covariant _RimPainter oldDelegate) =>
+      oldDelegate.color != color || oldDelegate.strokeWidth != strokeWidth;
+}
+
+class _LiquidArtPainter extends CustomPainter {
+  const _LiquidArtPainter({required this.preset, required this.seed});
+
+  final _FolderArt preset;
+  final int seed;
+
+  static const Map<_FolderArt, List<Color>> _palettes = {
+    _FolderArt.aurora: [
+      Color(0xFFF4EFE9),
+      Color(0xFFE9C2B8),
+      Color(0xFFC2433F),
+      Color(0xFF2A1E2A),
+      Color(0xFF22395E),
+      Color(0xFF6F97C2),
+      Color(0xFFE5EDF4),
+    ],
+    _FolderArt.ember: [
+      Color(0xFF07090C),
+      Color(0xFF16252C),
+      Color(0xFF3D5F68),
+      Color(0xFFA3201A),
+      Color(0xFFEF4A2B),
+      Color(0xFFFF8A5C),
+    ],
+    _FolderArt.dusk: [
+      Color(0xFF120C18),
+      Color(0xFF3E2850),
+      Color(0xFF8F6C9C),
+      Color(0xFFB3502F),
+      Color(0xFFEAB08A),
+      Color(0xFFFBE7D2),
+    ],
+    _FolderArt.glacier: [
+      Color(0xFFF7F8FA),
+      Color(0xFFD9E2EA),
+      Color(0xFF9FB4C7),
+      Color(0xFFE8EDF2),
+      Color(0xFFFFFFFF),
+    ],
+    _FolderArt.verdant: [
+      Color(0xFF070B08),
+      Color(0xFF173024),
+      Color(0xFF4F7A5A),
+      Color(0xFFA7843A),
+      Color(0xFFE9CF87),
+      Color(0xFFFBF3D6),
+    ],
+  };
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final colors = _palettes[preset]!;
+    final rect = Offset.zero & size;
+    final rng = math.Random(seed);
+
+    final basePaint = Paint()
+      ..shader = LinearGradient(
+        begin: Alignment(-0.8 + rng.nextDouble() * 0.4, -1),
+        end: const Alignment(0.8, 1),
+        colors: colors,
+      ).createShader(rect);
+    canvas.drawRect(rect, basePaint);
+
+    for (int i = 0; i < 6; i++) {
+      final cx = rng.nextDouble() * size.width;
+      final cy = rng.nextDouble() * size.height;
+      final r = size.shortestSide * (0.45 + rng.nextDouble() * 0.45);
+      final c = colors[(i + seed.abs()) % colors.length];
+      final blob = Paint()
+        ..shader = RadialGradient(
+          colors: [c.withValues(alpha: 0.72), c.withValues(alpha: 0.0)],
+        ).createShader(Rect.fromCircle(center: Offset(cx, cy), radius: r));
+      canvas.drawCircle(Offset(cx, cy), r, blob);
+    }
+
+    final gloss = Paint()
+      ..shader = const LinearGradient(
+        begin: Alignment.topLeft,
+        end: Alignment.bottomRight,
+        colors: [Color(0x2EFFFFFF), Colors.transparent, Color(0x14FFFFFF)],
+      ).createShader(rect);
+    canvas.drawRect(rect, gloss);
+  }
+
+  @override
+  bool shouldRepaint(covariant _LiquidArtPainter oldDelegate) =>
+      oldDelegate.preset != preset || oldDelegate.seed != seed;
 }

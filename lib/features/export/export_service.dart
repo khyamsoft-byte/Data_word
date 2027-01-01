@@ -12,8 +12,8 @@ abstract final class ExportService {
   static Uint8List docxBytes(WordDocumentModel doc) => DocxCodec.write(doc);
 
   static Future<Uint8List> pdfBytes(WordDocumentModel doc) async {
-    final regular = await rootBundle.load('assets/fonts/Vazirmatn-Regular.ttf');
-    final bold = await rootBundle.load('assets/fonts/Vazirmatn-Bold.ttf');
+    final regular = await rootBundle.load('assets/fonts/Lalezar-Regular.ttf');
+    final bold = await rootBundle.load('assets/fonts/Lalezar-Regular.ttf');
     return PdfExporter.build(
       doc,
       regularFont: regular.buffer.asUint8List(),

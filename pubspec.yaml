@@ -1,7 +1,7 @@
 name: word_voice
 description: "تایپ صوتی فارسی و ویرایشگر سند Word با خروجی DOCX و PDF"
 publish_to: 'none'
-version: 0.1.3+4
+version: 0.1.4+5
 
 environment:
   sdk: ^3.14.4
@@ -37,9 +37,15 @@ dev_dependencies:
 flutter:
   uses-material-design: true
   assets:
+    - assets/fonts/Lalezar-Regular.ttf
     - assets/fonts/Vazirmatn-Regular.ttf
     - assets/fonts/Vazirmatn-Bold.ttf
   fonts:
+    # Amir's own Lalezar-Regular (2027-01-01): default font of the whole
+    # app and of documents. Regular only; bold is synthesized.
+    - family: Lalezar
+      fonts:
+        - asset: assets/fonts/Lalezar-Regular.ttf
     - family: Vazirmatn
       fonts:
         - asset: assets/fonts/Vazirmatn-Regular.ttf

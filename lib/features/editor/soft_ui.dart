@@ -112,7 +112,7 @@ class SoftSheet extends StatelessWidget {
             title,
             textAlign: TextAlign.center,
             style: TextStyle(
-              fontFamily: 'Vazirmatn',
+              fontFamily: 'Lalezar',
               fontSize: 13,
               fontWeight: FontWeight.w600,
               color: p.muted,
@@ -124,7 +124,7 @@ class SoftSheet extends StatelessWidget {
               subtitle!,
               textAlign: TextAlign.center,
               style: TextStyle(
-                fontFamily: 'Vazirmatn',
+                fontFamily: 'Lalezar',
                 fontSize: 12,
                 color: p.muted,
               ),
@@ -182,7 +182,7 @@ class SoftLabel extends StatelessWidget {
       child: Text(
         text,
         style: TextStyle(
-          fontFamily: 'Vazirmatn',
+          fontFamily: 'Lalezar',
           fontSize: 12.5,
           fontWeight: FontWeight.w600,
           color: p.muted,
@@ -248,7 +248,7 @@ class CircleControl extends StatelessWidget {
         Text(
           label,
           style: TextStyle(
-            fontFamily: 'Vazirmatn',
+            fontFamily: 'Lalezar',
             fontSize: 11,
             color: enabled ? p.muted : p.muted.withValues(alpha: 0.5),
           ),
@@ -308,7 +308,7 @@ class CapsuleSegmented<T> extends StatelessWidget {
                       label,
                       textAlign: TextAlign.center,
                       style: TextStyle(
-                        fontFamily: 'Vazirmatn',
+                        fontFamily: 'Lalezar',
                         fontSize: 13.5,
                         fontWeight: value == selected
                             ? FontWeight.w700
@@ -380,7 +380,7 @@ class StepperCapsule extends StatelessWidget {
               valueLabel,
               textAlign: TextAlign.center,
               style: TextStyle(
-                fontFamily: 'Vazirmatn',
+                fontFamily: 'Lalezar',
                 fontSize: 14,
                 fontWeight: FontWeight.w700,
                 color: p.text,

@@ -580,7 +580,7 @@ class _VoiceHero extends StatelessWidget {
                         const Text(
                           'تایپ صوتی',
                           style: TextStyle(
-                            fontFamily: 'Vazirmatn',
+                            fontFamily: 'Lalezar',
                             fontSize: 22,
                             fontWeight: FontWeight.w800,
                             color: AppColors.onEmerald,
@@ -592,7 +592,7 @@ class _VoiceHero extends StatelessWidget {
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                           style: TextStyle(
-                            fontFamily: 'Vazirmatn',
+                            fontFamily: 'Lalezar',
                             fontSize: 13,
                             height: 1.6,
                             color: AppColors.onEmerald.withValues(alpha: 0.85),
@@ -617,7 +617,7 @@ class _VoiceHero extends StatelessWidget {
                               Text(
                                 'شروع دیکته',
                                 style: TextStyle(
-                                  fontFamily: 'Vazirmatn',
+                                  fontFamily: 'Lalezar',
                                   fontWeight: FontWeight.w700,
                                   color: gold,
                                 ),
@@ -804,7 +804,7 @@ class _ContinueCard extends StatelessWidget {
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: const TextStyle(
-                        fontFamily: 'Vazirmatn',
+                        fontFamily: 'Lalezar',
                         fontSize: 15,
                         fontWeight: FontWeight.w800,
                       ),
@@ -901,7 +901,7 @@ class _TemplateCard extends StatelessWidget {
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
                 style: const TextStyle(
-                  fontFamily: 'Vazirmatn',
+                  fontFamily: 'Lalezar',
                   fontSize: 14,
                   fontWeight: FontWeight.w800,
                 ),
@@ -968,7 +968,7 @@ class _SearchField extends StatelessWidget {
               decoration: InputDecoration(
                 hintText: 'جست‌وجو در عنوان و متن سندها…',
                 hintStyle: TextStyle(
-                  fontFamily: 'Vazirmatn',
+                  fontFamily: 'Lalezar',
                   fontSize: 13.5,
                   color: theme.colorScheme.onSurfaceVariant,
                 ),
@@ -976,7 +976,7 @@ class _SearchField extends StatelessWidget {
                 isDense: true,
                 contentPadding: const EdgeInsets.symmetric(vertical: 14),
               ),
-              style: const TextStyle(fontFamily: 'Vazirmatn', fontSize: 14),
+              style: const TextStyle(fontFamily: 'Lalezar', fontSize: 14),
             ),
           ),
           if (query.isNotEmpty)
@@ -1043,7 +1043,7 @@ class _FilterChip extends StatelessWidget {
             child: Text(
               label,
               style: TextStyle(
-                fontFamily: 'Vazirmatn',
+                fontFamily: 'Lalezar',
                 fontSize: 13,
                 fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
                 color: selected
@@ -1358,7 +1358,7 @@ class _FloatingAction extends StatelessWidget {
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
                 style: TextStyle(
-                  fontFamily: 'Vazirmatn',
+                  fontFamily: 'Lalezar',
                   fontSize: 11,
                   fontWeight: FontWeight.w700,
                   color: fg,
@@ -1592,7 +1592,7 @@ class _RecentCard extends StatelessWidget {
                                       Text(
                                         _statusLabel,
                                         style: TextStyle(
-                                          fontFamily: 'Vazirmatn',
+                                          fontFamily: 'Lalezar',
                                           fontSize: 11.5,
                                           fontWeight: FontWeight.w600,
                                           color: textColor,
@@ -1632,7 +1632,7 @@ class _RecentCard extends StatelessWidget {
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
                               style: TextStyle(
-                                fontFamily: 'Vazirmatn',
+                                fontFamily: 'Lalezar',
                                 fontSize: 10.5,
                                 color: stripTextColor,
                               ),
@@ -1670,7 +1670,7 @@ class _RecentCard extends StatelessWidget {
                                   child: Text(
                                     firstLetter,
                                     style: const TextStyle(
-                                      fontFamily: 'Vazirmatn',
+                                      fontFamily: 'Lalezar',
                                       fontSize: 22,
                                       fontWeight: FontWeight.w800,
                                       color: AppColors.emerald,
@@ -1685,7 +1685,7 @@ class _RecentCard extends StatelessWidget {
                                   maxLines: 2,
                                   overflow: TextOverflow.ellipsis,
                                   style: TextStyle(
-                                    fontFamily: 'Vazirmatn',
+                                    fontFamily: 'Lalezar',
                                     fontSize: 16,
                                     fontWeight: FontWeight.w800,
                                     height: 1.5,
@@ -1744,7 +1744,7 @@ class _RecentCard extends StatelessWidget {
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                             style: TextStyle(
-                              fontFamily: 'Vazirmatn',
+                              fontFamily: 'Lalezar',
                               fontSize: 12,
                               color: mutedColor,
                             ),

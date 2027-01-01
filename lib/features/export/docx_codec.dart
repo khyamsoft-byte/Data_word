@@ -93,7 +93,7 @@ ${footer ? '<Relationship Id="rId4" Type="http://schemas.openxmlformats.org/offi
       '''<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <w:styles xmlns:w="$_w">
 <w:docDefaults><w:rPrDefault><w:rPr>
-<w:rFonts w:ascii="Vazirmatn" w:hAnsi="Vazirmatn" w:cs="Vazirmatn"/>
+<w:rFonts w:ascii="Lalezar" w:hAnsi="Lalezar" w:cs="Lalezar"/>
 <w:sz w:val="28"/><w:szCs w:val="28"/><w:rtl/>
 <w:lang w:val="fa-IR" w:bidi="fa-IR"/>
 </w:rPr></w:rPrDefault>
@@ -102,7 +102,7 @@ ${footer ? '<Relationship Id="rId4" Type="http://schemas.openxmlformats.org/offi
 <w:style w:type="paragraph" w:default="1" w:styleId="Normal">
 <w:name w:val="Normal"/><w:qFormat/>
 <w:pPr><w:bidi/><w:jc w:val="right"/></w:pPr>
-<w:rPr><w:rFonts w:ascii="Vazirmatn" w:hAnsi="Vazirmatn" w:cs="Vazirmatn"/><w:sz w:val="28"/><w:szCs w:val="28"/><w:rtl/></w:rPr>
+<w:rPr><w:rFonts w:ascii="Lalezar" w:hAnsi="Lalezar" w:cs="Lalezar"/><w:sz w:val="28"/><w:szCs w:val="28"/><w:rtl/></w:rPr>
 </w:style>
 ${_headingStyle(1, 40)}
 ${_headingStyle(2, 34)}
@@ -118,7 +118,7 @@ ${_headingStyle(3, 30)}
       '''<w:style w:type="paragraph" w:styleId="Heading$level">
 <w:name w:val="heading $level"/><w:basedOn w:val="Normal"/><w:next w:val="Normal"/><w:qFormat/>
 <w:pPr><w:bidi/><w:keepNext/><w:spacing w:before="360" w:after="160"/><w:outlineLvl w:val="${level - 1}"/></w:pPr>
-<w:rPr><w:rFonts w:ascii="Vazirmatn" w:hAnsi="Vazirmatn" w:cs="Vazirmatn"/>
+<w:rPr><w:rFonts w:ascii="Lalezar" w:hAnsi="Lalezar" w:cs="Lalezar"/>
 <w:b/><w:bCs/><w:color w:val="064E3B"/><w:sz w:val="$halfPoints"/><w:szCs w:val="$halfPoints"/><w:rtl/></w:rPr>
 </w:style>''';
 
@@ -129,13 +129,13 @@ ${_headingStyle(3, 30)}
 <w:lvl w:ilvl="0"><w:start w:val="1"/><w:numFmt w:val="bullet"/>
 <w:lvlText w:val="•"/><w:lvlJc w:val="right"/>
 <w:pPr><w:ind w:right="720" w:hanging="360"/></w:pPr>
-<w:rPr><w:rFonts w:ascii="Vazirmatn" w:hAnsi="Vazirmatn" w:cs="Vazirmatn"/></w:rPr></w:lvl>
+<w:rPr><w:rFonts w:ascii="Lalezar" w:hAnsi="Lalezar" w:cs="Lalezar"/></w:rPr></w:lvl>
 </w:abstractNum>
 <w:abstractNum w:abstractNumId="1">
 <w:lvl w:ilvl="0"><w:start w:val="1"/><w:numFmt w:val="decimal"/>
 <w:lvlText w:val="%1."/><w:lvlJc w:val="right"/>
 <w:pPr><w:ind w:right="720" w:hanging="360"/></w:pPr>
-<w:rPr><w:rFonts w:ascii="Vazirmatn" w:hAnsi="Vazirmatn" w:cs="Vazirmatn"/></w:rPr></w:lvl>
+<w:rPr><w:rFonts w:ascii="Lalezar" w:hAnsi="Lalezar" w:cs="Lalezar"/></w:rPr></w:lvl>
 </w:abstractNum>
 <w:num w:numId="1"><w:abstractNumId w:val="0"/></w:num>
 <w:num w:numId="2"><w:abstractNumId w:val="1"/></w:num>
@@ -194,7 +194,7 @@ ${footer ? '<w:footerReference w:type="default" r:id="rId4"/>' : ''}
   }
 
   static String _runXml(TextRun run) {
-    final font = run.fontFamily ?? 'Vazirmatn';
+    final font = run.fontFamily ?? 'Lalezar';
     final rPr = StringBuffer('<w:rPr>');
     rPr.write(
       '<w:rFonts w:ascii="${_esc(font)}" w:hAnsi="${_esc(font)}" w:cs="${_esc(font)}"/>',
@@ -234,7 +234,7 @@ ${_runXml(TextRun(text, fontSize: 11, colorHex: '064E3B'))}</w:p></w:hdr>''';
     }
     if (pageNumber) {
       runs.write(
-        '<w:r><w:rPr><w:rFonts w:cs="Vazirmatn"/><w:rtl/></w:rPr>'
+        '<w:r><w:rPr><w:rFonts w:cs="Lalezar"/><w:rtl/></w:rPr>'
         '<w:fldChar w:fldCharType="begin"/></w:r>'
         '<w:r><w:instrText xml:space="preserve"> PAGE </w:instrText></w:r>'
         '<w:r><w:fldChar w:fldCharType="end"/></w:r>',
