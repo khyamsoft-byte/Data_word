@@ -15,8 +15,9 @@ import '../library/library_cubit.dart';
 /// Glass folder cards rebuilt to Amir's Dart GlassFolderCard spec
 /// (2027-01-01): 340x272 base geometry + 54 headroom, exact back/front
 /// paths, procedural liquid art presets, real document sheets that lift
-/// and fan on open, bottom-hinged frosted front with a real
-/// BackdropFilter blur, keycap add/more buttons. Label is mirrored to
+/// and fan on open, bottom-hinged frosted front (fake glass gradient,
+/// no backdrop blur since the stage-1 perf fix), keycap add/more
+/// buttons. Label is mirrored to
 /// bottom-right and keycaps to bottom-left for Persian RTL.
 
 typedef OpenDocCallback = void Function(WordDocumentModel doc);
@@ -1074,63 +1075,63 @@ class _GlassFolderCardState extends State<GlassFolderCard>
                                   behavior: HitTestBehavior.opaque,
                                   child: ClipPath(
                                     clipper: const _FrontFolderClipper(),
-                                    child: BackdropFilter(
-                                      filter: ImageFilter.blur(
-                                        sigmaX: 22,
-                                        sigmaY: 22,
-                                      ),
-                                      child: Stack(
-                                        fit: StackFit.expand,
-                                        children: [
-                                          DecoratedBox(
-                                            decoration: BoxDecoration(
-                                              gradient: LinearGradient(
-                                                begin: Alignment.topCenter,
-                                                end: Alignment.bottomCenter,
-                                                stops: const [0.0, 0.44, 1.0],
-                                                colors: isDark
-                                                    ? const [
-                                                        Color(0x2E121214),
-                                                        Color(0x9E0E0E10),
-                                                        Color(0xF008080A),
-                                                      ]
-                                                    : const [
-                                                        Color(0x29FFFFFF),
-                                                        Color(0x80FFFFFF),
-                                                        Color(0xEDFCFCFC),
-                                                      ],
-                                              ),
+                                    // Fake frosted glass (stage-1 perf fix):
+                                    // no BackdropFilter — the translucent
+                                    // gradient below carries the milky read
+                                    // without sampling the background every
+                                    // scroll frame. Gradient alphas raised
+                                    // slightly to compensate for lost blur.
+                                    child: Stack(
+                                      fit: StackFit.expand,
+                                      children: [
+                                        DecoratedBox(
+                                          decoration: BoxDecoration(
+                                            gradient: LinearGradient(
+                                              begin: Alignment.topCenter,
+                                              end: Alignment.bottomCenter,
+                                              stops: const [0.0, 0.44, 1.0],
+                                              colors: isDark
+                                                  ? const [
+                                                      Color(0x52121214),
+                                                      Color(0xC20E0E10),
+                                                      Color(0xF008080A),
+                                                    ]
+                                                  : const [
+                                                      Color(0x4DFFFFFF),
+                                                      Color(0xA6FFFFFF),
+                                                      Color(0xEDFCFCFC),
+                                                    ],
                                             ),
                                           ),
-                                          DecoratedBox(
-                                            decoration: BoxDecoration(
-                                              gradient: RadialGradient(
-                                                center: Alignment(
-                                                  _pointer.dx * 0.7,
-                                                  -0.4 + _pointer.dy * 0.5,
+                                        ),
+                                        DecoratedBox(
+                                          decoration: BoxDecoration(
+                                            gradient: RadialGradient(
+                                              center: Alignment(
+                                                _pointer.dx * 0.7,
+                                                -0.4 + _pointer.dy * 0.5,
+                                              ),
+                                              radius: 0.9,
+                                              colors: [
+                                                Colors.white.withValues(
+                                                  alpha: isDark ? 0.14 : 0.42,
                                                 ),
-                                                radius: 0.9,
-                                                colors: [
-                                                  Colors.white.withValues(
-                                                    alpha: isDark ? 0.14 : 0.42,
-                                                  ),
-                                                  Colors.transparent,
-                                                ],
-                                              ),
+                                                Colors.transparent,
+                                              ],
                                             ),
                                           ),
-                                          CustomPaint(
-                                            painter: _RimPainter(
-                                              pathBuilder: _buildFrontPath,
-                                              color: Colors.white.withValues(
-                                                alpha: isDark ? 0.28 : 0.72,
-                                              ),
-                                              strokeWidth: 2.0,
+                                        ),
+                                        CustomPaint(
+                                          painter: _RimPainter(
+                                            pathBuilder: _buildFrontPath,
+                                            color: Colors.white.withValues(
+                                              alpha: isDark ? 0.28 : 0.72,
                                             ),
+                                            strokeWidth: 2.0,
                                           ),
-                                          _buildLabel(ink, inkSoft, metaLine),
-                                        ],
-                                      ),
+                                        ),
+                                        _buildLabel(ink, inkSoft, metaLine),
+                                      ],
                                     ),
                                   ),
                                 ),

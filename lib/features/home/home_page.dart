@@ -744,10 +744,10 @@ class _VoiceHeroState extends State<_VoiceHero> {
     return Stack(
       clipBehavior: Clip.none,
       children: [
-        // Highlighted glass box in Amir's kit style: gold rim, soft
-        // shadow and a press spring around the package's real glass.
-        // Inner controls stay solid (kit rule: no nested refractive
-        // glass inside GlassContainer).
+        // Highlighted hero box in Amir's kit style: gold rim, soft
+        // shadow and a press spring. Fake glass since the stage-1 perf
+        // fix: an emerald gradient carries the look with no shader or
+        // backdrop sampling while the home page scrolls.
         GestureDetector(
           onTapDown: (_) => setState(() => _pressed = true),
           onTapUp: (_) {
@@ -762,6 +762,19 @@ class _VoiceHeroState extends State<_VoiceHero> {
             child: Container(
               decoration: BoxDecoration(
                 borderRadius: BorderRadius.circular(28),
+                // Emerald glass read without the shader: lighter
+                // specular top-left falling to deep emerald, matching
+                // the old alpha-0.86 glass over the cream background.
+                gradient: const LinearGradient(
+                  begin: Alignment.topLeft,
+                  end: Alignment.bottomRight,
+                  colors: [
+                    Color(0xFF14624A),
+                    AppColors.emerald,
+                    Color(0xFF043C2D),
+                  ],
+                  stops: [0, 0.45, 1],
+                ),
                 border: Border.all(
                   color: gold.withValues(alpha: 0.72),
                   width: 1.4,
@@ -775,182 +788,170 @@ class _VoiceHeroState extends State<_VoiceHero> {
                   ),
                 ],
               ),
-              child: GlassContainer(
-                useOwnLayer: true,
-                quality: GlassQuality.standard,
-                shape: const LiquidRoundedSuperellipse(borderRadius: 28),
-                settings: LiquidGlassSettings(
-                  glassColor: AppColors.emerald.withValues(alpha: 0.86),
-                  thickness: 24,
-                  blur: 6,
-                ),
-                padding: const EdgeInsets.fromLTRB(16, 16, 16, 12),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    Row(
-                      children: [
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              const Text(
-                                'ساخت ورد صوتی',
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: TextStyle(
-                                  fontFamily: 'Lalezar',
-                                  fontSize: 22,
-                                  fontWeight: FontWeight.w800,
-                                  color: AppColors.onEmerald,
+              padding: const EdgeInsets.fromLTRB(16, 16, 16, 12),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Row(
+                    children: [
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            const Text(
+                              'ساخت ورد صوتی',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                fontFamily: 'Lalezar',
+                                fontSize: 22,
+                                fontWeight: FontWeight.w800,
+                                color: AppColors.onEmerald,
+                              ),
+                            ),
+                            const SizedBox(height: 4),
+                            Text(
+                              'صحبت کنید، متن آماده تحویل بگیرید',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                fontFamily: 'Lalezar',
+                                fontSize: 13,
+                                height: 1.6,
+                                color: AppColors.onEmerald.withValues(
+                                  alpha: 0.85,
                                 ),
                               ),
-                              const SizedBox(height: 4),
-                              Text(
-                                'صحبت کنید، متن آماده تحویل بگیرید',
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: TextStyle(
-                                  fontFamily: 'Lalezar',
-                                  fontSize: 13,
-                                  height: 1.6,
-                                  color: AppColors.onEmerald.withValues(
-                                    alpha: 0.85,
-                                  ),
+                            ),
+                            const SizedBox(height: 12),
+                            // Highlighted liquid-glass pill: the raised
+                            // glass look is faked with a
+                            // translucent cream/gold gradient, a bright
+                            // specular top highlight, a gold rim and a
+                            // soft gold glow — no second shader layer.
+                            Semantics(
+                              button: true,
+                              label: 'شروع دیکته',
+                              child: Container(
+                                constraints: const BoxConstraints(
+                                  minHeight: 44,
+                                  minWidth: 104,
                                 ),
-                              ),
-                              const SizedBox(height: 12),
-                              // Highlighted liquid-glass pill. The hero is
-                              // already a GlassContainer, so per the kit
-                              // rule this must not nest refractive glass:
-                              // the raised glass look is faked with a
-                              // translucent cream/gold gradient, a bright
-                              // specular top highlight, a gold rim and a
-                              // soft gold glow — no second shader layer.
-                              Semantics(
-                                button: true,
-                                label: 'شروع دیکته',
-                                child: Container(
-                                  constraints: const BoxConstraints(
-                                    minHeight: 44,
-                                    minWidth: 104,
-                                  ),
-                                  decoration: BoxDecoration(
-                                    borderRadius: BorderRadius.circular(999),
-                                    gradient: LinearGradient(
-                                      begin: Alignment.topCenter,
-                                      end: Alignment.bottomCenter,
-                                      colors: [
-                                        AppColors.onEmerald.withValues(
-                                          alpha: 0.42,
-                                        ),
-                                        gold.withValues(alpha: 0.34),
-                                        AppColors.emerald.withValues(
-                                          alpha: 0.38,
-                                        ),
-                                      ],
-                                      stops: const [0, 0.45, 1],
-                                    ),
-                                    border: Border.all(
-                                      color: gold.withValues(alpha: 0.9),
-                                      width: 1.4,
-                                    ),
-                                    boxShadow: [
-                                      BoxShadow(
-                                        color: gold.withValues(alpha: 0.45),
-                                        blurRadius: 18,
-                                        spreadRadius: -2,
-                                        offset: const Offset(0, 6),
+                                decoration: BoxDecoration(
+                                  borderRadius: BorderRadius.circular(999),
+                                  gradient: LinearGradient(
+                                    begin: Alignment.topCenter,
+                                    end: Alignment.bottomCenter,
+                                    colors: [
+                                      AppColors.onEmerald.withValues(
+                                        alpha: 0.42,
                                       ),
-                                      BoxShadow(
-                                        color: Colors.black.withValues(
-                                          alpha: 0.22,
-                                        ),
-                                        blurRadius: 10,
-                                        offset: const Offset(0, 4),
-                                      ),
+                                      gold.withValues(alpha: 0.34),
+                                      AppColors.emerald.withValues(alpha: 0.38),
                                     ],
+                                    stops: const [0, 0.45, 1],
                                   ),
-                                  child: ClipRRect(
-                                    borderRadius: BorderRadius.circular(999),
-                                    child: Stack(
-                                      children: [
-                                        // Specular highlight along the top
-                                        // edge, like light on raised glass.
-                                        Positioned(
-                                          top: 2,
-                                          left: 14,
-                                          right: 14,
-                                          height: 12,
-                                          child: DecoratedBox(
-                                            decoration: BoxDecoration(
-                                              borderRadius:
-                                                  BorderRadius.circular(999),
-                                              gradient: LinearGradient(
-                                                begin: Alignment.topCenter,
-                                                end: Alignment.bottomCenter,
-                                                colors: [
-                                                  Colors.white.withValues(
-                                                    alpha: 0.55,
-                                                  ),
-                                                  Colors.white.withValues(
-                                                    alpha: 0,
-                                                  ),
-                                                ],
-                                              ),
+                                  border: Border.all(
+                                    color: gold.withValues(alpha: 0.9),
+                                    width: 1.4,
+                                  ),
+                                  boxShadow: [
+                                    BoxShadow(
+                                      color: gold.withValues(alpha: 0.45),
+                                      blurRadius: 18,
+                                      spreadRadius: -2,
+                                      offset: const Offset(0, 6),
+                                    ),
+                                    BoxShadow(
+                                      color: Colors.black.withValues(
+                                        alpha: 0.22,
+                                      ),
+                                      blurRadius: 10,
+                                      offset: const Offset(0, 4),
+                                    ),
+                                  ],
+                                ),
+                                child: ClipRRect(
+                                  borderRadius: BorderRadius.circular(999),
+                                  child: Stack(
+                                    children: [
+                                      // Specular highlight along the top
+                                      // edge, like light on raised glass.
+                                      Positioned(
+                                        top: 2,
+                                        left: 14,
+                                        right: 14,
+                                        height: 12,
+                                        child: DecoratedBox(
+                                          decoration: BoxDecoration(
+                                            borderRadius: BorderRadius.circular(
+                                              999,
                                             ),
-                                          ),
-                                        ),
-                                        Padding(
-                                          padding: const EdgeInsets.symmetric(
-                                            horizontal: 22,
-                                            vertical: 9,
-                                          ),
-                                          child: Text(
-                                            'شروع',
-                                            textAlign: TextAlign.center,
-                                            style: TextStyle(
-                                              fontFamily: 'Lalezar',
-                                              fontSize: 16,
-                                              fontWeight: FontWeight.w800,
-                                              color: AppColors.onEmerald,
-                                              shadows: [
-                                                Shadow(
-                                                  color: Colors.black
-                                                      .withValues(alpha: 0.35),
-                                                  blurRadius: 6,
-                                                  offset: const Offset(0, 1),
+                                            gradient: LinearGradient(
+                                              begin: Alignment.topCenter,
+                                              end: Alignment.bottomCenter,
+                                              colors: [
+                                                Colors.white.withValues(
+                                                  alpha: 0.55,
+                                                ),
+                                                Colors.white.withValues(
+                                                  alpha: 0,
                                                 ),
                                               ],
                                             ),
                                           ),
                                         ),
-                                      ],
-                                    ),
+                                      ),
+                                      Padding(
+                                        padding: const EdgeInsets.symmetric(
+                                          horizontal: 22,
+                                          vertical: 9,
+                                        ),
+                                        child: Text(
+                                          'شروع',
+                                          textAlign: TextAlign.center,
+                                          style: TextStyle(
+                                            fontFamily: 'Lalezar',
+                                            fontSize: 16,
+                                            fontWeight: FontWeight.w800,
+                                            color: AppColors.onEmerald,
+                                            shadows: [
+                                              Shadow(
+                                                color: Colors.black.withValues(
+                                                  alpha: 0.35,
+                                                ),
+                                                blurRadius: 6,
+                                                offset: const Offset(0, 1),
+                                              ),
+                                            ],
+                                          ),
+                                        ),
+                                      ),
+                                    ],
                                   ),
                                 ),
                               ),
-                            ],
-                          ),
+                            ),
+                          ],
                         ),
-                        // Reserved zone for the microphone photo on the left,
-                        // so text and button never slide under it.
-                        const SizedBox(width: 88),
-                      ],
-                    ),
-                    const SizedBox(height: 8),
-                    // Light decorative waveform: static bars, no animation cost.
-                    SizedBox(
-                      height: 18,
-                      child: CustomPaint(
-                        painter: _WaveformPainter(
-                          color: gold.withValues(alpha: 0.75),
-                        ),
-                        size: Size.infinite,
                       ),
+                      // Reserved zone for the microphone photo on the left,
+                      // so text and button never slide under it.
+                      const SizedBox(width: 88),
+                    ],
+                  ),
+                  const SizedBox(height: 8),
+                  // Light decorative waveform: static bars, no animation cost.
+                  SizedBox(
+                    height: 18,
+                    child: CustomPaint(
+                      painter: _WaveformPainter(
+                        color: gold.withValues(alpha: 0.75),
+                      ),
+                      size: Size.infinite,
                     ),
-                  ],
-                ),
+                  ),
+                ],
               ),
             ),
           ),
@@ -1235,10 +1236,12 @@ class _TemplateCard extends StatelessWidget {
   }
 }
 
-/// Document search on the package's real glass surface (Amir's kit,
-/// 2027-01-01): GlassSearchBar with a gentle focus scale and gold
-/// shadow, wired to the same real title+body search. The bar's own
-/// clear button calls onChanged(''), so clearing stays in sync.
+/// Document search with a gentle focus scale and gold shadow, wired
+/// to the same real title+body search. Fake glass since the stage-1
+/// perf fix: translucent gradient fill, border and top highlight
+/// instead of the package's shader surface, so scrolling the home
+/// page never samples the background behind the field. The clear
+/// button calls onClear, which clears controller and query together.
 class _SearchField extends StatefulWidget {
   const _SearchField({
     required this.controller,
@@ -1292,30 +1295,82 @@ class _SearchFieldState extends State<_SearchField> {
                   ]
                 : const [],
           ),
-          child: GlassSearchBar(
-            controller: widget.controller,
-            placeholder: 'جست‌وجو در عنوان و متن سندها…',
-            onChanged: widget.onChanged,
+          child: Container(
             height: 52,
-            // Own layer + standard quality: one lightweight shader pass,
-            // the package's web/PWA fallback tier; never premium in a list.
-            useOwnLayer: true,
-            quality: GlassQuality.standard,
-            textDirection: TextDirection.rtl,
-            textStyle: TextStyle(
-              fontFamily: 'Lalezar',
-              fontSize: 14,
-              color: theme.colorScheme.onSurface,
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(26),
+              gradient: LinearGradient(
+                begin: Alignment.topCenter,
+                end: Alignment.bottomCenter,
+                colors: isDark
+                    ? [
+                        AppColors.darkSurface.withValues(alpha: 0.82),
+                        AppColors.darkSurface.withValues(alpha: 0.58),
+                      ]
+                    : [
+                        Colors.white.withValues(alpha: 0.82),
+                        Colors.white.withValues(alpha: 0.58),
+                      ],
+              ),
+              border: Border.all(
+                color: gold.withValues(alpha: isDark ? 0.4 : 0.45),
+              ),
             ),
-            placeholderStyle: TextStyle(
-              fontFamily: 'Lalezar',
-              fontSize: 13.5,
-              color: theme.colorScheme.onSurfaceVariant,
+            child: Row(
+              children: [
+                Padding(
+                  padding: const EdgeInsetsDirectional.only(start: 16),
+                  child: HugeIcon(
+                    icon: HugeIcons.strokeRoundedSearch01,
+                    size: 21,
+                    color: isDark ? gold : AppColors.emerald,
+                  ),
+                ),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: TextField(
+                    controller: widget.controller,
+                    onChanged: widget.onChanged,
+                    textDirection: TextDirection.rtl,
+                    cursorColor: isDark ? gold : AppColors.emerald,
+                    style: TextStyle(
+                      fontFamily: 'Lalezar',
+                      fontSize: 14,
+                      color: theme.colorScheme.onSurface,
+                    ),
+                    decoration: InputDecoration(
+                      border: InputBorder.none,
+                      enabledBorder: InputBorder.none,
+                      focusedBorder: InputBorder.none,
+                      isDense: true,
+                      contentPadding: EdgeInsets.zero,
+                      hintText: 'جست‌وجو در عنوان و متن سندها…',
+                      hintStyle: TextStyle(
+                        fontFamily: 'Lalezar',
+                        fontSize: 13.5,
+                        color: theme.colorScheme.onSurfaceVariant,
+                      ),
+                    ),
+                  ),
+                ),
+                if (widget.query.isNotEmpty)
+                  Semantics(
+                    button: true,
+                    label: 'پاک‌کردن جست‌وجو',
+                    child: IconButton(
+                      onPressed: widget.onClear,
+                      tooltip: 'پاک‌کردن جست‌وجو',
+                      icon: HugeIcon(
+                        icon: HugeIcons.strokeRoundedCancel01,
+                        size: 20,
+                        color: theme.colorScheme.onSurfaceVariant,
+                      ),
+                    ),
+                  )
+                else
+                  const SizedBox(width: 16),
+              ],
             ),
-            searchIconColor: isDark ? gold : AppColors.emerald,
-            clearIconColor: theme.colorScheme.onSurfaceVariant,
-            clearButtonSemanticLabel: 'پاک‌کردن جست‌وجو',
-            cursorColor: isDark ? gold : AppColors.emerald,
           ),
         ),
       ),
