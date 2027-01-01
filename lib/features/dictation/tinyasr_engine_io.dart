@@ -94,7 +94,7 @@ class TinyAsrEngine implements DictationEngine {
         !await File(paths.$2).exists()) {
       return const EngineInfo(
         EngineStatus.modelMissing,
-        'مدل فارسی TinyASR دانلود نشده است. یک بار دانلودش کنید تا تایپ صوتی آفلاین کار کند.',
+        'مدل فارسی TinyASR آماده نیست؛ یک بار کتابخانه تایپ صوتی را از داخل برنامه آماده کنید.',
       );
     }
     return const EngineInfo(EngineStatus.ready, 'موتور تایپ صوتی آماده است.');

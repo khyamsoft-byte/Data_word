@@ -12,6 +12,13 @@ android {
     compileSdk = 37
     ndkVersion = flutter.ndkVersion
 
+    androidResources {
+        // Bundled TinyASR model assets are already gzip-compressed
+        // (".modelgz", fetched by tool/decode_assets.sh for Android builds);
+        // store them as-is instead of deflating again.
+        noCompress += listOf("modelgz")
+    }
+
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17

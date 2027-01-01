@@ -1583,7 +1583,7 @@ class _DictationSheet extends StatelessWidget {
                           ),
                           const SizedBox(height: 6),
                           Text(
-                            'در حال دانلود مدل فارسی… ${Fa.digits((state.downloadProgress * 100).round())}٪',
+                            'در حال آماده‌سازی مدل فارسی… ${Fa.digits((state.downloadProgress * 100).round())}٪',
                             style: TextStyle(
                               fontFamily: 'Lalezar',
                               fontSize: 12,
@@ -1607,9 +1607,9 @@ class _DictationSheet extends StatelessWidget {
                             Expanded(
                               child: Text(
                                 state.modelDownloaded
-                                    ? 'کتابخانه تایپ صوتی دانلود شده و آماده کار آفلاین است'
+                                    ? 'کتابخانه تایپ صوتی آماده کار آفلاین است'
                                           '${state.modelSizeBytes > 0 ? ' (${Fa.digits((state.modelSizeBytes / (1024 * 1024)).toStringAsFixed(0))} مگابایت)' : ''}.'
-                                    : 'کتابخانه تایپ صوتی هنوز دانلود نشده است.',
+                                    : 'کتابخانه تایپ صوتی هنوز آماده نشده است.',
                                 style: TextStyle(
                                   fontFamily: 'Lalezar',
                                   fontSize: 12,
@@ -1626,8 +1626,8 @@ class _DictationSheet extends StatelessWidget {
                                     builder: (dialogContext) => AlertDialog(
                                       title: const Text('حذف کتابخانه؟'),
                                       content: const Text(
-                                        'مدل تایپ صوتی حذف و فضا آزاد می‌شود؛ '
-                                        'برای دیکته دوباره باید دانلود شود.',
+                                        'مدل استخراج‌شده حذف و فضا آزاد می‌شود؛ '
+                                        'برای دیکته دوباره از داخل برنامه آماده می‌شود، بدون اینترنت.',
                                       ),
                                       actions: [
                                         TextButton(
@@ -1828,7 +1828,7 @@ class _DictationSheet extends StatelessWidget {
                                 color: AppColors.onEmerald,
                               ),
                               label: const Text(
-                                'دانلود مدل فارسی (حدود ۳۴ مگابایت)',
+                                'آماده‌سازی کتابخانه تایپ صوتی',
                               ),
                             ),
                         ],
