@@ -12,8 +12,8 @@ void main() {
 
     expect(find.text('دیتا ورد'), findsOneWidget);
     expect(find.text('سند جدید'), findsOneWidget);
-    expect(find.text('بازکردن Word'), findsOneWidget);
-    expect(find.text('تایپ صوتی'), findsOneWidget);
+    expect(find.text('بازکردن'), findsOneWidget);
+    expect(find.text('ساخت ورد صوتی'), findsOneWidget);
     expect(find.text('قالب‌های سریع'), findsOneWidget);
     expect(find.text('اسناد اخیر'), findsOneWidget);
   });

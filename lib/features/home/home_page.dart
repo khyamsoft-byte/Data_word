@@ -1,5 +1,5 @@
+import 'dart:async';
 import 'dart:typed_data';
-import 'dart:ui' as ui;
 
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
@@ -29,6 +29,10 @@ class HomePage extends StatefulWidget {
   State<HomePage> createState() => _HomePageState();
 }
 
+/// Which dock destination matches the current scroll position. Only the
+/// two scroll destinations can be active; the middle three are actions.
+enum _DockSection { home, templates, none }
+
 class _HomePageState extends State<HomePage> {
   RecentFilter _filter = RecentFilter.all;
   RecentSort _sort = RecentSort.newest;
@@ -39,10 +43,118 @@ class _HomePageState extends State<HomePage> {
   final _searchController = TextEditingController();
   final _animatedIds = <String>{};
 
+  // Dock scroll destinations. The dock listens to these notifiers only, so
+  // scrolling never rebuilds the whole page.
+  final _scrollController = ScrollController();
+  final _templatesKey = GlobalKey();
+  final _activeSection = ValueNotifier<_DockSection>(_DockSection.home);
+  final _dockCompact = ValueNotifier<bool>(false);
+  double? _templatesOffset;
+  double _lastOffset = 0;
+  double _scrollDelta = 0;
+  Timer? _expandTimer;
+
+  @override
+  void initState() {
+    super.initState();
+    _scrollController.addListener(_onScroll);
+    WidgetsBinding.instance.addPostFrameCallback(
+      (_) => _captureTemplatesOffset(),
+    );
+  }
+
   @override
   void dispose() {
+    _expandTimer?.cancel();
+    _scrollController.removeListener(_onScroll);
+    _scrollController.dispose();
+    _activeSection.dispose();
+    _dockCompact.dispose();
     _searchController.dispose();
     super.dispose();
+  }
+
+  /// Remembers where the templates section sits in scroll coordinates, so
+  /// the dock can scroll to it even after the sliver unmounts far down.
+  void _captureTemplatesOffset() {
+    final ctx = _templatesKey.currentContext;
+    if (ctx == null || !_scrollController.hasClients) return;
+    final box = ctx.findRenderObject() as RenderBox?;
+    if (box == null || !box.hasSize) return;
+    final dy = box.localToGlobal(Offset.zero).dy;
+    final viewportTop = MediaQuery.paddingOf(context).top;
+    _templatesOffset = _scrollController.offset + dy - viewportTop - 8;
+    _updateActiveSection();
+  }
+
+  void _updateActiveSection() {
+    if (!_scrollController.hasClients) return;
+    final offset = _scrollController.offset;
+    final target = _templatesOffset;
+    final section = switch (target) {
+      null => _DockSection.home,
+      _ when offset > target + 280 => _DockSection.none,
+      _ when offset >= target - 150 => _DockSection.templates,
+      _ => _DockSection.home,
+    };
+    if (_activeSection.value != section) _activeSection.value = section;
+  }
+
+  void _onScroll() {
+    if (!_scrollController.hasClients) return;
+    _expandTimer?.cancel();
+    final offset = _scrollController.offset;
+    final delta = offset - _lastOffset;
+    _lastOffset = offset;
+    _captureTemplatesOffset();
+    // Compact while scrolling down, expand on the way up or near the top.
+    if (offset < 48) {
+      _scrollDelta = 0;
+      _dockCompact.value = false;
+    } else {
+      _scrollDelta += delta;
+      if (_scrollDelta > 28) {
+        _scrollDelta = 0;
+        _dockCompact.value = true;
+      } else if (_scrollDelta < -28) {
+        _scrollDelta = 0;
+        _dockCompact.value = false;
+      }
+    }
+  }
+
+  void _onScrollEnd() {
+    // A stopped scroll brings the full dock back after a short pause.
+    _expandTimer?.cancel();
+    _expandTimer = Timer(const Duration(milliseconds: 800), () {
+      if (mounted) _dockCompact.value = false;
+    });
+  }
+
+  void _scrollDockTo(double target, _DockSection section) {
+    if (!_scrollController.hasClients) return;
+    _activeSection.value = section;
+    _dockCompact.value = false;
+    final clamped = target.clamp(
+      0.0,
+      _scrollController.position.maxScrollExtent,
+    );
+    if (MediaQuery.disableAnimationsOf(context)) {
+      _scrollController.jumpTo(clamped);
+    } else {
+      _scrollController.animateTo(
+        clamped,
+        duration: const Duration(milliseconds: 550),
+        curve: Curves.easeInOutCubic,
+      );
+    }
+  }
+
+  void _dockHome() => _scrollDockTo(0, _DockSection.home);
+
+  void _dockTemplates() {
+    _captureTemplatesOffset();
+    _scrollDockTo(_templatesOffset ?? 360, _DockSection.templates);
   }
 
   Future<void> _openEditor(
@@ -142,9 +254,14 @@ class _HomePageState extends State<HomePage> {
                     _openRowId != null) {
                   setState(() => _openRowId = null);
                 }
+                if (notification is ScrollEndNotification &&
+                    notification.depth == 0) {
+                  _onScrollEnd();
+                }
                 return false;
               },
               child: CustomScrollView(
+                controller: _scrollController,
                 slivers: [
                   SliverToBoxAdapter(child: _header(context, isDark)),
                   SliverToBoxAdapter(
@@ -162,7 +279,9 @@ class _HomePageState extends State<HomePage> {
                   ),
                   SliverToBoxAdapter(
                     child: Padding(
-                      padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
+                      // Extra top room: the hero microphone stands proud
+                      // of its card and must not clip into the greeting.
+                      padding: const EdgeInsets.fromLTRB(16, 28, 16, 0),
                       child: _VoiceHero(onStart: () => _voiceDocument(context)),
                     ),
                   ),
@@ -190,6 +309,7 @@ class _HomePageState extends State<HomePage> {
                   ),
                   SliverToBoxAdapter(
                     child: Padding(
+                      key: _templatesKey,
                       padding: const EdgeInsets.fromLTRB(16, 20, 16, 8),
                       child: _sectionTitle(context, 'قالب‌های سریع'),
                     ),
@@ -229,8 +349,9 @@ class _HomePageState extends State<HomePage> {
                   BlocBuilder<LibraryCubit, LibraryState>(
                     builder: (context, state) => _recentsSliver(context, state),
                   ),
-                  // Clearance so content never hides under the floating bar.
-                  const SliverToBoxAdapter(child: SizedBox(height: 116)),
+                  // Clearance so content never hides under the dock
+                  // (bar + raised microphone orb).
+                  const SliverToBoxAdapter(child: SizedBox(height: 132)),
                 ],
               ),
             ),
@@ -243,7 +364,8 @@ class _HomePageState extends State<HomePage> {
                 return Positioned(
                   left: 16,
                   right: 16,
-                  bottom: 92 + MediaQuery.paddingOf(context).bottom,
+                  // Above the dock and its raised microphone orb.
+                  bottom: 124 + MediaQuery.paddingOf(context).bottom,
                   child: PendingDeleteBar(
                     key: ValueKey(pending.document.id),
                     title: pending.document.title,
@@ -257,10 +379,14 @@ class _HomePageState extends State<HomePage> {
               left: 16,
               right: 16,
               bottom: 12 + MediaQuery.paddingOf(context).bottom,
-              child: _FloatingActions(
+              child: _HomeDock(
+                activeSection: _activeSection,
+                compact: _dockCompact,
+                onHome: _dockHome,
                 onNew: () => _newDocument(context),
                 onVoice: () => _voiceDocument(context),
                 onOpen: () => _openWordFile(context),
+                onTemplates: _dockTemplates,
               ),
             ),
           ],
@@ -593,7 +719,10 @@ class _HomePageState extends State<HomePage> {
   }
 }
 
-/// Compact emerald dictation hero — still the product's main action.
+/// Emerald dictation hero — the product's main action. Amir's 3D
+/// DataDate microphone photo sits on the left, proud of the card's top
+/// edge (the sliver above reserves the space so nothing clips it);
+/// title, subtitle and the start button stay on the right in RTL.
 class _VoiceHero extends StatelessWidget {
   const _VoiceHero({required this.onStart});
 
@@ -603,128 +732,135 @@ class _VoiceHero extends StatelessWidget {
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final gold = isDark ? AppColors.goldDark : AppColors.goldLight;
-    return Material(
-      color: AppColors.emerald,
-      borderRadius: BorderRadius.circular(24),
-      child: InkWell(
-        borderRadius: BorderRadius.circular(24),
-        onTap: onStart,
-        child: Container(
-          padding: const EdgeInsets.fromLTRB(16, 16, 16, 12),
-          decoration: BoxDecoration(
+    return Stack(
+      clipBehavior: Clip.none,
+      children: [
+        Material(
+          color: AppColors.emerald,
+          borderRadius: BorderRadius.circular(24),
+          child: InkWell(
             borderRadius: BorderRadius.circular(24),
-            border: Border.all(color: gold.withValues(alpha: 0.55)),
-            gradient: const LinearGradient(
-              begin: Alignment.topRight,
-              end: Alignment.bottomLeft,
-              colors: [Color(0xFF0A6350), AppColors.emerald, Color(0xFF04382B)],
-            ),
-          ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Row(
+            onTap: onStart,
+            child: Container(
+              padding: const EdgeInsets.fromLTRB(16, 16, 16, 12),
+              decoration: BoxDecoration(
+                borderRadius: BorderRadius.circular(24),
+                border: Border.all(color: gold.withValues(alpha: 0.55)),
+                gradient: const LinearGradient(
+                  begin: Alignment.topRight,
+                  end: Alignment.bottomLeft,
+                  colors: [
+                    Color(0xFF0A6350),
+                    AppColors.emerald,
+                    Color(0xFF04382B),
+                  ],
+                ),
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        const Text(
-                          'تایپ صوتی',
-                          style: TextStyle(
-                            fontFamily: 'Lalezar',
-                            fontSize: 22,
-                            fontWeight: FontWeight.w800,
-                            color: AppColors.onEmerald,
-                          ),
-                        ),
-                        const SizedBox(height: 4),
-                        Text(
-                          'صحبت کنید، متن آماده تحویل بگیرید',
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: TextStyle(
-                            fontFamily: 'Lalezar',
-                            fontSize: 13,
-                            height: 1.6,
-                            color: AppColors.onEmerald.withValues(alpha: 0.85),
-                          ),
-                        ),
-                        const SizedBox(height: 12),
-                        Container(
-                          constraints: const BoxConstraints(minHeight: 40),
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 16,
-                            vertical: 8,
-                          ),
-                          decoration: BoxDecoration(
-                            borderRadius: BorderRadius.circular(999),
-                            border: Border.all(
-                              color: gold.withValues(alpha: 0.8),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            const Text(
+                              'ساخت ورد صوتی',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                fontFamily: 'Lalezar',
+                                fontSize: 22,
+                                fontWeight: FontWeight.w800,
+                                color: AppColors.onEmerald,
+                              ),
                             ),
-                          ),
-                          child: Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              Text(
-                                'شروع دیکته',
-                                style: TextStyle(
-                                  fontFamily: 'Lalezar',
-                                  fontWeight: FontWeight.w700,
-                                  color: gold,
+                            const SizedBox(height: 4),
+                            Text(
+                              'صحبت کنید، متن آماده تحویل بگیرید',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                fontFamily: 'Lalezar',
+                                fontSize: 13,
+                                height: 1.6,
+                                color: AppColors.onEmerald.withValues(
+                                  alpha: 0.85,
                                 ),
                               ),
-                              const SizedBox(width: 6),
-                              HugeIcon(
-                                icon: HugeIcons.strokeRoundedArrowLeft01,
-                                color: gold,
-                                size: 17,
+                            ),
+                            const SizedBox(height: 12),
+                            Container(
+                              constraints: const BoxConstraints(minHeight: 40),
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 16,
+                                vertical: 8,
                               ),
-                            ],
-                          ),
+                              decoration: BoxDecoration(
+                                borderRadius: BorderRadius.circular(999),
+                                border: Border.all(
+                                  color: gold.withValues(alpha: 0.8),
+                                ),
+                              ),
+                              child: Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Text(
+                                    'شروع دیکته',
+                                    style: TextStyle(
+                                      fontFamily: 'Lalezar',
+                                      fontWeight: FontWeight.w700,
+                                      color: gold,
+                                    ),
+                                  ),
+                                  const SizedBox(width: 6),
+                                  HugeIcon(
+                                    icon: HugeIcons.strokeRoundedArrowLeft01,
+                                    color: gold,
+                                    size: 17,
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ],
                         ),
-                      ],
-                    ),
+                      ),
+                      // Reserved zone for the microphone photo on the left,
+                      // so text and button never slide under it.
+                      const SizedBox(width: 88),
+                    ],
                   ),
-                  const SizedBox(width: 12),
-                  Container(
-                    width: 68,
-                    height: 68,
-                    decoration: BoxDecoration(
-                      shape: BoxShape.circle,
-                      color: AppColors.emerald,
-                      border: Border.all(color: gold, width: 3),
-                      boxShadow: [
-                        BoxShadow(
-                          color: gold.withValues(alpha: 0.35),
-                          blurRadius: 18,
-                          spreadRadius: 2,
-                        ),
-                      ],
-                    ),
-                    child: const HugeIcon(
-                      icon: HugeIcons.strokeRoundedMic01,
-                      color: AppColors.onEmerald,
-                      size: 30,
+                  const SizedBox(height: 8),
+                  // Light decorative waveform: static bars, no animation cost.
+                  SizedBox(
+                    height: 18,
+                    child: CustomPaint(
+                      painter: _WaveformPainter(
+                        color: gold.withValues(alpha: 0.75),
+                      ),
+                      size: Size.infinite,
                     ),
                   ),
                 ],
               ),
-              const SizedBox(height: 8),
-              // Light decorative waveform: static bars, no animation cost.
-              SizedBox(
-                height: 18,
-                child: CustomPaint(
-                  painter: _WaveformPainter(
-                    color: gold.withValues(alpha: 0.75),
-                  ),
-                  size: Size.infinite,
-                ),
-              ),
-            ],
+            ),
           ),
         ),
-      ),
+        // Microphone photo: left side, top proud of the card by 20.
+        Positioned(
+          left: 8,
+          top: -20,
+          child: IgnorePointer(
+            child: Image.asset(
+              'assets/images/mic_datadate.png',
+              height: 150,
+              fit: BoxFit.contain,
+              semanticLabel: 'میکروفون دیتادیت',
+            ),
+          ),
+        ),
+      ],
     );
   }
 }
@@ -1151,187 +1287,198 @@ class _SortButton extends StatelessWidget {
   }
 }
 
-/// Floating bottom action capsule — real liquid glass (Amir, 2027-01-01):
-/// one BackdropFilter layer on this fixed bar only (never on the scrolling
-/// list), crystal rim, top highlight, refraction-like gradient and a soft
-/// shadow. The centre microphone is a raised emerald glass orb; the side
-/// actions sit in transparent glass bubbles with readable labels. Dark
-/// theme is smoked glass with cream text. Jelly press respects
-/// disableAnimations.
-class _FloatingActions extends StatelessWidget {
-  const _FloatingActions({
+/// Floating home dock — «مینیمال سفید» concept chosen by Amir
+/// (2027-01-01): a matte white bar with very round corners and a soft
+/// shadow over the cream/gold background; no glass blur, so scrolling
+/// stays light. Five symmetric RTL destinations: خانه and قالب‌ها scroll
+/// the home list, سند جدید / بازکردن are actions and the centre
+/// microphone is a solid emerald circle with a fine gold ring, proud of
+/// the bar. The active destination is an elongated solid emerald capsule
+/// with white icon + label inside; the rest are gray icon over label.
+/// Dark theme keeps the same structure on a matte smoked-emerald bar
+/// with cream icons/text and a brighter emerald active capsule. While
+/// scrolling down the dock compacts slightly (transform/opacity only)
+/// and returns on the way up or after the scroll stops;
+/// disableAnimations keeps it still.
+class _HomeDock extends StatelessWidget {
+  const _HomeDock({
+    required this.activeSection,
+    required this.compact,
+    required this.onHome,
     required this.onNew,
     required this.onVoice,
     required this.onOpen,
+    required this.onTemplates,
   });
 
+  final ValueNotifier<_DockSection> activeSection;
+  final ValueNotifier<bool> compact;
+  final VoidCallback onHome;
   final VoidCallback onNew;
   final VoidCallback onVoice;
   final VoidCallback onOpen;
+  final VoidCallback onTemplates;
 
   @override
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    return RepaintBoundary(
-      child: Stack(
-        clipBehavior: Clip.none,
-        alignment: Alignment.bottomCenter,
-        children: [
-          ClipRRect(
-            borderRadius: BorderRadius.circular(999),
-            child: BackdropFilter(
-              filter: ui.ImageFilter.blur(sigmaX: 18, sigmaY: 18),
-              child: Container(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 10,
-                  vertical: 8,
-                ),
+    final reduceMotion = MediaQuery.disableAnimationsOf(context);
+    final gold = isDark ? AppColors.goldDark : AppColors.goldLight;
+    final gray = isDark
+        ? AppColors.onEmerald.withValues(alpha: 0.78)
+        : const Color(0xFF6B7280);
+    return ValueListenableBuilder<bool>(
+      valueListenable: compact,
+      builder: (context, isCompact, child) {
+        final shrunk = isCompact && !reduceMotion;
+        return AnimatedSlide(
+          offset: Offset(0, shrunk ? 0.10 : 0),
+          duration: Duration(milliseconds: reduceMotion ? 0 : 240),
+          curve: Curves.easeOutCubic,
+          child: AnimatedScale(
+            scale: shrunk ? 0.93 : 1,
+            alignment: Alignment.bottomCenter,
+            duration: Duration(milliseconds: reduceMotion ? 0 : 240),
+            curve: Curves.easeOutCubic,
+            child: AnimatedOpacity(
+              opacity: shrunk ? 0.88 : 1,
+              duration: Duration(milliseconds: reduceMotion ? 0 : 240),
+              child: child,
+            ),
+          ),
+        );
+      },
+      child: RepaintBoundary(
+        child: ValueListenableBuilder<_DockSection>(
+          valueListenable: activeSection,
+          builder: (context, active, _) => Stack(
+            clipBehavior: Clip.none,
+            alignment: Alignment.bottomCenter,
+            children: [
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
                 decoration: BoxDecoration(
-                  borderRadius: BorderRadius.circular(999),
-                  gradient: LinearGradient(
-                    begin: Alignment.topCenter,
-                    end: Alignment.bottomCenter,
-                    colors: isDark
-                        ? [
-                            Colors.white.withValues(alpha: 0.20),
-                            const Color(0xFF0C1F1A).withValues(alpha: 0.55),
-                            const Color(0xFF081511).withValues(alpha: 0.78),
-                          ]
-                        : [
-                            Colors.white.withValues(alpha: 0.62),
-                            Colors.white.withValues(alpha: 0.38),
-                            const Color(0xFFF7F1E3).withValues(alpha: 0.55),
-                          ],
-                  ),
+                  color: isDark ? const Color(0xFF10281F) : Colors.white,
+                  borderRadius: BorderRadius.circular(32),
                   border: Border.all(
-                    color: Colors.white.withValues(alpha: isDark ? 0.38 : 0.85),
-                    width: 1.2,
+                    color: isDark
+                        ? Colors.white.withValues(alpha: 0.10)
+                        : gold.withValues(alpha: 0.28),
                   ),
                   boxShadow: [
                     BoxShadow(
                       color: Colors.black.withValues(
-                        alpha: isDark ? 0.45 : 0.16,
+                        alpha: isDark ? 0.50 : 0.13,
                       ),
-                      blurRadius: 28,
-                      offset: const Offset(0, 10),
+                      blurRadius: 30,
+                      offset: const Offset(0, 12),
                     ),
                   ],
                 ),
-                child: Stack(
+                // RTL row: first item sits at the right.
+                child: Row(
                   children: [
-                    // Crystal top highlight.
-                    Positioned(
-                      top: 0,
-                      left: 36,
-                      right: 36,
-                      child: Container(
-                        height: 1.6,
-                        decoration: BoxDecoration(
-                          gradient: LinearGradient(
-                            colors: [
-                              Colors.transparent,
-                              Colors.white.withValues(alpha: 0.95),
-                              Colors.transparent,
-                            ],
-                          ),
-                        ),
+                    Expanded(
+                      child: _DockItem(
+                        icon: HugeIcons.strokeRoundedHome01,
+                        label: 'خانه',
+                        active: active == _DockSection.home,
+                        onTap: onHome,
                       ),
                     ),
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceAround,
-                      children: [
-                        _FloatingAction(
-                          icon: HugeIcons.strokeRoundedFileAdd,
-                          label: 'سند جدید',
-                          onTap: onNew,
-                        ),
-                        const SizedBox(width: 72),
-                        _FloatingAction(
-                          icon: HugeIcons.strokeRoundedFolderOpen,
-                          label: 'بازکردن Word',
-                          onTap: onOpen,
-                        ),
-                      ],
-                    ),
-                  ],
-                ),
-              ),
-            ),
-          ),
-          // Raised emerald glass microphone orb, proud of the bar.
-          Positioned(
-            bottom: 26,
-            child: _JellyPress(
-              onTap: onVoice,
-              child: Semantics(
-                button: true,
-                label: 'تایپ صوتی',
-                child: Container(
-                  width: 64,
-                  height: 64,
-                  decoration: BoxDecoration(
-                    shape: BoxShape.circle,
-                    gradient: const RadialGradient(
-                      center: Alignment(-0.35, -0.45),
-                      radius: 1.15,
-                      colors: [
-                        Color(0xFF2E8B6E),
-                        AppColors.emerald,
-                        Color(0xFF04382B),
-                      ],
-                    ),
-                    border: Border.all(
-                      color: Colors.white.withValues(alpha: 0.75),
-                      width: 1.4,
-                    ),
-                    boxShadow: [
-                      BoxShadow(
-                        color: AppColors.emerald.withValues(alpha: 0.45),
-                        blurRadius: 20,
-                        offset: const Offset(0, 8),
+                    Expanded(
+                      child: _DockItem(
+                        icon: HugeIcons.strokeRoundedFileAdd,
+                        label: 'سند جدید',
+                        active: false,
+                        onTap: onNew,
                       ),
-                      BoxShadow(
-                        color:
-                            (isDark ? AppColors.goldDark : AppColors.goldLight)
-                                .withValues(alpha: 0.35),
-                        blurRadius: 16,
-                        spreadRadius: 1,
-                      ),
-                    ],
-                  ),
-                  child: Stack(
-                    children: [
-                      Positioned(
-                        top: 8,
-                        left: 14,
-                        child: Container(
-                          width: 20,
-                          height: 10,
-                          decoration: BoxDecoration(
-                            borderRadius: BorderRadius.circular(999),
-                            gradient: LinearGradient(
-                              colors: [
-                                Colors.white.withValues(alpha: 0.75),
-                                Colors.white.withValues(alpha: 0),
-                              ],
+                    ),
+                    // Centre slot: label under the raised microphone; the
+                    // whole slot also starts dictation.
+                    Expanded(
+                      child: _JellyPress(
+                        onTap: onVoice,
+                        pressedScale: 0.94,
+                        child: SizedBox(
+                          height: 64,
+                          child: Align(
+                            alignment: Alignment.bottomCenter,
+                            child: Padding(
+                              padding: const EdgeInsets.only(bottom: 4),
+                              child: Text(
+                                'دیکته',
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: TextStyle(
+                                  fontFamily: 'Lalezar',
+                                  fontSize: 11.5,
+                                  fontWeight: FontWeight.w700,
+                                  color: gray,
+                                ),
+                              ),
                             ),
                           ),
                         ),
                       ),
-                      const Center(
+                    ),
+                    Expanded(
+                      child: _DockItem(
+                        icon: HugeIcons.strokeRoundedFolderOpen,
+                        label: 'بازکردن',
+                        active: false,
+                        onTap: onOpen,
+                      ),
+                    ),
+                    Expanded(
+                      child: _DockItem(
+                        icon: HugeIcons.strokeRoundedGridView,
+                        label: 'قالب‌ها',
+                        active: active == _DockSection.templates,
+                        onTap: onTemplates,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              // Solid emerald microphone circle with a fine gold ring,
+              // proud of the bar's top edge.
+              Positioned(
+                bottom: 44,
+                child: _JellyPress(
+                  onTap: onVoice,
+                  child: Semantics(
+                    button: true,
+                    label: 'شروع دیکته صوتی',
+                    child: Container(
+                      width: 58,
+                      height: 58,
+                      decoration: BoxDecoration(
+                        shape: BoxShape.circle,
+                        color: AppColors.emerald,
+                        border: Border.all(color: gold, width: 1.6),
+                        boxShadow: [
+                          BoxShadow(
+                            color: AppColors.emerald.withValues(alpha: 0.40),
+                            blurRadius: 18,
+                            offset: const Offset(0, 8),
+                          ),
+                        ],
+                      ),
+                      child: const Center(
                         child: HugeIcon(
                           icon: HugeIcons.strokeRoundedMic01,
-                          color: AppColors.onEmerald,
-                          size: 28,
+                          color: Colors.white,
+                          size: 27,
                         ),
                       ),
-                    ],
+                    ),
                   ),
                 ),
               ),
-            ),
+            ],
           ),
-        ],
+        ),
       ),
     );
   }
@@ -1339,10 +1486,15 @@ class _FloatingActions extends StatelessWidget {
 
 /// Short jelly press: quick squash with a springy return.
 class _JellyPress extends StatefulWidget {
-  const _JellyPress({required this.child, required this.onTap});
+  const _JellyPress({
+    required this.child,
+    required this.onTap,
+    this.pressedScale = 0.9,
+  });
 
   final Widget child;
   final VoidCallback onTap;
+  final double pressedScale;
 
   @override
   State<_JellyPress> createState() => _JellyPressState();
@@ -1360,7 +1512,7 @@ class _JellyPressState extends State<_JellyPress> {
       onTapUp: (_) => setState(() => _down = false),
       onTapCancel: () => setState(() => _down = false),
       child: AnimatedScale(
-        scale: (_down && !reduceMotion) ? 0.9 : 1,
+        scale: (_down && !reduceMotion) ? widget.pressedScale : 1,
         duration: Duration(milliseconds: _down ? 90 : 260),
         curve: _down ? Curves.easeOut : Curves.elasticOut,
         child: widget.child,
@@ -1369,54 +1521,103 @@ class _JellyPressState extends State<_JellyPress> {
   }
 }
 
-class _FloatingAction extends StatelessWidget {
-  const _FloatingAction({
+/// One dock destination. Inactive: gray HugeIcon over a Persian label.
+/// Active: an elongated solid emerald capsule with white label + icon
+/// side by side, like the chosen concept. Touch target is the full
+/// slot (64 high).
+class _DockItem extends StatelessWidget {
+  const _DockItem({
     required this.icon,
     required this.label,
+    required this.active,
     required this.onTap,
   });
 
   final List<List<dynamic>> icon;
   final String label;
+  final bool active;
   final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    // Dark emerald/cream labels keep contrast on the glass.
-    final fg = isDark ? AppColors.onEmerald : const Color(0xFF123B2D);
+    final reduceMotion = MediaQuery.disableAnimationsOf(context);
+    final gray = isDark
+        ? AppColors.onEmerald.withValues(alpha: 0.78)
+        : const Color(0xFF6B7280);
     return Semantics(
       button: true,
+      selected: active,
       label: label,
       child: _JellyPress(
         onTap: onTap,
-        child: Container(
-          width: 92,
-          height: 56,
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(999),
-            color: Colors.white.withValues(alpha: isDark ? 0.10 : 0.34),
-            border: Border.all(
-              color: Colors.white.withValues(alpha: isDark ? 0.28 : 0.65),
-            ),
-          ),
-          child: Column(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              HugeIcon(icon: icon, size: 22, color: fg),
-              const SizedBox(height: 2),
-              Text(
-                label,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: TextStyle(
-                  fontFamily: 'Lalezar',
-                  fontSize: 11,
-                  fontWeight: FontWeight.w700,
-                  color: fg,
-                ),
+        pressedScale: 0.94,
+        child: SizedBox(
+          height: 64,
+          child: Center(
+            child: AnimatedContainer(
+              duration: Duration(milliseconds: reduceMotion ? 0 : 240),
+              curve: Curves.easeOutCubic,
+              height: active ? 52 : 64,
+              margin: EdgeInsets.symmetric(horizontal: active ? 2 : 0),
+              padding: EdgeInsets.symmetric(horizontal: active ? 6 : 0),
+              decoration: BoxDecoration(
+                color: active
+                    ? (isDark ? const Color(0xFF0E7A5F) : AppColors.emerald)
+                    : Colors.transparent,
+                borderRadius: BorderRadius.circular(999),
+                boxShadow: active
+                    ? [
+                        BoxShadow(
+                          color: AppColors.emerald.withValues(alpha: 0.35),
+                          blurRadius: 14,
+                          offset: const Offset(0, 6),
+                        ),
+                      ]
+                    : null,
               ),
-            ],
+              child: active
+                  // RTL row: label at the right, icon to its left.
+                  ? Row(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Flexible(
+                          child: Text(
+                            label,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(
+                              fontFamily: 'Lalezar',
+                              fontSize: 13,
+                              fontWeight: FontWeight.w800,
+                              color: Colors.white,
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: 5),
+                        HugeIcon(icon: icon, size: 20, color: Colors.white),
+                      ],
+                    )
+                  : Column(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        HugeIcon(icon: icon, size: 23, color: gray),
+                        const SizedBox(height: 3),
+                        Text(
+                          label,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            fontFamily: 'Lalezar',
+                            fontSize: 11.5,
+                            fontWeight: FontWeight.w700,
+                            color: gray,
+                          ),
+                        ),
+                      ],
+                    ),
+            ),
           ),
         ),
       ),
