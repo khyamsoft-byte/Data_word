@@ -1,30 +1,33 @@
-// This is a basic Flutter widget test.
-//
-// To perform an interaction with a widget in your test, use the WidgetTester
-// utility in the flutter_test package. For example, you can send tap and scroll
-// gestures. You can also use WidgetTester to find child widgets in the widget
-// tree, read text, and verify that the values of widget properties are correct.
-
+import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:material_ui/material_ui.dart';
-
-import 'package:word_voice/main.dart';
+import 'package:word_voice/app.dart';
+import 'package:word_voice/features/library/document_store.dart';
 
 void main() {
-  testWidgets('Counter increments smoke test', (WidgetTester tester) async {
-    // Build our app and trigger a frame.
-    await tester.pumpWidget(const MyApp());
-
-    // Verify that our counter starts at 0.
-    expect(find.text('0'), findsOneWidget);
-    expect(find.text('1'), findsNothing);
-
-    // Tap the '+' icon and trigger a frame.
-    await tester.tap(find.byIcon(Icons.add));
+  testWidgets('home shows Persian actions and empty state', (tester) async {
+    final store = await DocumentStore.open();
+    await tester.pumpWidget(DataWordApp(store: store));
     await tester.pump();
+    await tester.pump(const Duration(milliseconds: 600));
 
-    // Verify that our counter has incremented.
-    expect(find.text('0'), findsNothing);
-    expect(find.text('1'), findsOneWidget);
+    expect(find.text('دیتا ورد'), findsOneWidget);
+    expect(find.text('سند جدید'), findsOneWidget);
+    expect(find.text('بازکردن Word'), findsOneWidget);
+    expect(find.text('تایپ صوتی'), findsOneWidget);
+    expect(find.text('سندهای اخیر'), findsOneWidget);
+  });
+
+  testWidgets('new document opens the A4 editor', (tester) async {
+    final store = await DocumentStore.open();
+    await tester.pumpWidget(DataWordApp(store: store));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 600));
+
+    await tester.tap(find.text('سند جدید'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 600));
+
+    expect(find.textContaining('کلمه'), findsOneWidget);
+    expect(find.byType(FloatingActionButton), findsOneWidget);
   });
 }
