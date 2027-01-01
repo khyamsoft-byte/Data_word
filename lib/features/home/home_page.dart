@@ -1,4 +1,5 @@
 import 'dart:typed_data';
+import 'dart:ui' as ui;
 
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
@@ -13,6 +14,7 @@ import '../export/docx_codec.dart';
 import '../library/library_cubit.dart';
 import '../settings/settings_cubit.dart';
 import '../templates/document_templates.dart';
+import 'glass_folders.dart';
 import 'recent_docs.dart';
 
 /// Home / dashboard. Minimal professional direction: compact header with
@@ -73,6 +75,13 @@ class _HomePageState extends State<HomePage> {
     DocumentTemplate template,
   ) async {
     final doc = await context.read<LibraryCubit>().createFromTemplate(template);
+    if (context.mounted) await _openEditor(context, doc);
+  }
+
+  Future<void> _newInFolder(BuildContext context, DocumentFolder folder) async {
+    final doc = await context.read<LibraryCubit>().createBlankInFolder(
+      folder.id,
+    );
     if (context.mounted) await _openEditor(context, doc);
   }
 
@@ -173,6 +182,12 @@ class _HomePageState extends State<HomePage> {
                   ),
                 ),
                 SliverToBoxAdapter(child: _templatesRow(context)),
+                SliverToBoxAdapter(
+                  child: FoldersSection(
+                    onOpenDoc: (doc) => _openEditor(context, doc),
+                    onNewInFolder: (folder) => _newInFolder(context, folder),
+                  ),
+                ),
                 SliverToBoxAdapter(
                   child: Padding(
                     padding: const EdgeInsets.fromLTRB(16, 20, 16, 8),
@@ -487,8 +502,10 @@ class _HomePageState extends State<HomePage> {
                   child: _RecentCard(
                     doc: doc,
                     dark: i.isOdd,
+                    folderName: state.folderName(doc.folderId),
                     onTap: () => _openEditor(context, doc),
                     onRename: () => _rename(context, doc),
+                    onMove: () => showMoveToFolderSheet(context, doc: doc),
                     onDelete: () => context.read<LibraryCubit>().delete(doc.id),
                   ),
                 ),
@@ -1082,8 +1099,13 @@ class _SortButton extends StatelessWidget {
   }
 }
 
-/// Floating bottom action capsule: new document, voice (centre, emerald),
-/// open Word. Matte white in light theme, dark surface in dark theme.
+/// Floating bottom action capsule — real liquid glass (Amir, 2027-01-01):
+/// one BackdropFilter layer on this fixed bar only (never on the scrolling
+/// list), crystal rim, top highlight, refraction-like gradient and a soft
+/// shadow. The centre microphone is a raised emerald glass orb; the side
+/// actions sit in transparent glass bubbles with readable labels. Dark
+/// theme is smoked glass with cream text. Jelly press respects
+/// disableAnimations.
 class _FloatingActions extends StatelessWidget {
   const _FloatingActions({
     required this.onNew,
@@ -1098,61 +1120,198 @@ class _FloatingActions extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-      decoration: BoxDecoration(
-        color: isDark ? AppColors.darkSurface : Colors.white,
-        borderRadius: BorderRadius.circular(999),
-        border: Border.all(
-          color: (isDark ? AppColors.goldDark : AppColors.goldLight).withValues(
-            alpha: 0.35,
-          ),
-        ),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: isDark ? 0.35 : 0.12),
-            blurRadius: 24,
-            offset: const Offset(0, 8),
-          ),
-        ],
-      ),
-      child: Row(
-        mainAxisAlignment: MainAxisAlignment.spaceAround,
+    return RepaintBoundary(
+      child: Stack(
+        clipBehavior: Clip.none,
+        alignment: Alignment.bottomCenter,
         children: [
-          _FloatingAction(
-            icon: HugeIcons.strokeRoundedFileAdd,
-            label: 'سند جدید',
-            onTap: onNew,
-          ),
-          Semantics(
-            button: true,
-            label: 'تایپ صوتی',
-            child: Material(
-              color: AppColors.emerald,
-              shape: const CircleBorder(),
-              child: InkWell(
-                customBorder: const CircleBorder(),
-                onTap: onVoice,
-                child: const SizedBox(
-                  width: 56,
-                  height: 56,
-                  child: Center(
-                    child: HugeIcon(
-                      icon: HugeIcons.strokeRoundedMic01,
-                      color: AppColors.onEmerald,
-                      size: 26,
+          ClipRRect(
+            borderRadius: BorderRadius.circular(999),
+            child: BackdropFilter(
+              filter: ui.ImageFilter.blur(sigmaX: 18, sigmaY: 18),
+              child: Container(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 10,
+                  vertical: 8,
+                ),
+                decoration: BoxDecoration(
+                  borderRadius: BorderRadius.circular(999),
+                  gradient: LinearGradient(
+                    begin: Alignment.topCenter,
+                    end: Alignment.bottomCenter,
+                    colors: isDark
+                        ? [
+                            Colors.white.withValues(alpha: 0.20),
+                            const Color(0xFF0C1F1A).withValues(alpha: 0.55),
+                            const Color(0xFF081511).withValues(alpha: 0.78),
+                          ]
+                        : [
+                            Colors.white.withValues(alpha: 0.62),
+                            Colors.white.withValues(alpha: 0.38),
+                            const Color(0xFFF7F1E3).withValues(alpha: 0.55),
+                          ],
+                  ),
+                  border: Border.all(
+                    color: Colors.white.withValues(alpha: isDark ? 0.38 : 0.85),
+                    width: 1.2,
+                  ),
+                  boxShadow: [
+                    BoxShadow(
+                      color: Colors.black.withValues(
+                        alpha: isDark ? 0.45 : 0.16,
+                      ),
+                      blurRadius: 28,
+                      offset: const Offset(0, 10),
                     ),
+                  ],
+                ),
+                child: Stack(
+                  children: [
+                    // Crystal top highlight.
+                    Positioned(
+                      top: 0,
+                      left: 36,
+                      right: 36,
+                      child: Container(
+                        height: 1.6,
+                        decoration: BoxDecoration(
+                          gradient: LinearGradient(
+                            colors: [
+                              Colors.transparent,
+                              Colors.white.withValues(alpha: 0.95),
+                              Colors.transparent,
+                            ],
+                          ),
+                        ),
+                      ),
+                    ),
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceAround,
+                      children: [
+                        _FloatingAction(
+                          icon: HugeIcons.strokeRoundedFileAdd,
+                          label: 'سند جدید',
+                          onTap: onNew,
+                        ),
+                        const SizedBox(width: 72),
+                        _FloatingAction(
+                          icon: HugeIcons.strokeRoundedFolderOpen,
+                          label: 'بازکردن Word',
+                          onTap: onOpen,
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+          // Raised emerald glass microphone orb, proud of the bar.
+          Positioned(
+            bottom: 26,
+            child: _JellyPress(
+              onTap: onVoice,
+              child: Semantics(
+                button: true,
+                label: 'تایپ صوتی',
+                child: Container(
+                  width: 64,
+                  height: 64,
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    gradient: const RadialGradient(
+                      center: Alignment(-0.35, -0.45),
+                      radius: 1.15,
+                      colors: [
+                        Color(0xFF2E8B6E),
+                        AppColors.emerald,
+                        Color(0xFF04382B),
+                      ],
+                    ),
+                    border: Border.all(
+                      color: Colors.white.withValues(alpha: 0.75),
+                      width: 1.4,
+                    ),
+                    boxShadow: [
+                      BoxShadow(
+                        color: AppColors.emerald.withValues(alpha: 0.45),
+                        blurRadius: 20,
+                        offset: const Offset(0, 8),
+                      ),
+                      BoxShadow(
+                        color:
+                            (isDark ? AppColors.goldDark : AppColors.goldLight)
+                                .withValues(alpha: 0.35),
+                        blurRadius: 16,
+                        spreadRadius: 1,
+                      ),
+                    ],
+                  ),
+                  child: Stack(
+                    children: [
+                      Positioned(
+                        top: 8,
+                        left: 14,
+                        child: Container(
+                          width: 20,
+                          height: 10,
+                          decoration: BoxDecoration(
+                            borderRadius: BorderRadius.circular(999),
+                            gradient: LinearGradient(
+                              colors: [
+                                Colors.white.withValues(alpha: 0.75),
+                                Colors.white.withValues(alpha: 0),
+                              ],
+                            ),
+                          ),
+                        ),
+                      ),
+                      const Center(
+                        child: HugeIcon(
+                          icon: HugeIcons.strokeRoundedMic01,
+                          color: AppColors.onEmerald,
+                          size: 28,
+                        ),
+                      ),
+                    ],
                   ),
                 ),
               ),
             ),
           ),
-          _FloatingAction(
-            icon: HugeIcons.strokeRoundedFolderOpen,
-            label: 'بازکردن Word',
-            onTap: onOpen,
-          ),
         ],
+      ),
+    );
+  }
+}
+
+/// Short jelly press: quick squash with a springy return.
+class _JellyPress extends StatefulWidget {
+  const _JellyPress({required this.child, required this.onTap});
+
+  final Widget child;
+  final VoidCallback onTap;
+
+  @override
+  State<_JellyPress> createState() => _JellyPressState();
+}
+
+class _JellyPressState extends State<_JellyPress> {
+  bool _down = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final reduceMotion = MediaQuery.disableAnimationsOf(context);
+    return GestureDetector(
+      onTap: widget.onTap,
+      onTapDown: (_) => setState(() => _down = true),
+      onTapUp: (_) => setState(() => _down = false),
+      onTapCancel: () => setState(() => _down = false),
+      child: AnimatedScale(
+        scale: (_down && !reduceMotion) ? 0.9 : 1,
+        duration: Duration(milliseconds: _down ? 90 : 260),
+        curve: _down ? Curves.easeOut : Curves.elasticOut,
+        child: widget.child,
       ),
     );
   }
@@ -1171,25 +1330,28 @@ class _FloatingAction extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final isDark = theme.brightness == Brightness.dark;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    // Dark emerald/cream labels keep contrast on the glass.
+    final fg = isDark ? AppColors.onEmerald : const Color(0xFF123B2D);
     return Semantics(
       button: true,
       label: label,
-      child: InkWell(
-        borderRadius: BorderRadius.circular(24),
+      child: _JellyPress(
         onTap: onTap,
-        child: SizedBox(
-          width: 84,
+        child: Container(
+          width: 92,
           height: 56,
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(999),
+            color: Colors.white.withValues(alpha: isDark ? 0.10 : 0.34),
+            border: Border.all(
+              color: Colors.white.withValues(alpha: isDark ? 0.28 : 0.65),
+            ),
+          ),
           child: Column(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              HugeIcon(
-                icon: icon,
-                size: 23,
-                color: isDark ? AppColors.goldDark : AppColors.emerald,
-              ),
+              HugeIcon(icon: icon, size: 22, color: fg),
               const SizedBox(height: 2),
               Text(
                 label,
@@ -1198,8 +1360,8 @@ class _FloatingAction extends StatelessWidget {
                 style: TextStyle(
                   fontFamily: 'Vazirmatn',
                   fontSize: 11,
-                  fontWeight: FontWeight.w600,
-                  color: theme.colorScheme.onSurface,
+                  fontWeight: FontWeight.w700,
+                  color: fg,
                 ),
               ),
             ],
@@ -1305,15 +1467,19 @@ class _RecentCard extends StatelessWidget {
   const _RecentCard({
     required this.doc,
     required this.dark,
+    required this.folderName,
     required this.onTap,
     required this.onRename,
+    required this.onMove,
     required this.onDelete,
   });
 
   final WordDocumentModel doc;
   final bool dark;
+  final String? folderName;
   final VoidCallback onTap;
   final VoidCallback onRename;
+  final VoidCallback onMove;
   final VoidCallback onDelete;
 
   String get _statusLabel {
@@ -1372,6 +1538,7 @@ class _RecentCard extends StatelessWidget {
     final meta = [
       '${Fa.digits(doc.wordCount)} واژه',
       'صفحه ${doc.page.size.label}',
+      if (folderName != null) 'پوشه $folderName',
       if (doc.sourceFileName != null) 'از ${doc.sourceFileName}',
     ].join('  •  ');
 
@@ -1543,11 +1710,16 @@ class _RecentCard extends StatelessWidget {
                                   onSelected: (value) {
                                     if (value == 'delete') onDelete();
                                     if (value == 'rename') onRename();
+                                    if (value == 'move') onMove();
                                   },
                                   itemBuilder: (_) => const [
                                     PopupMenuItem(
                                       value: 'rename',
                                       child: Text('تغییر نام'),
+                                    ),
+                                    PopupMenuItem(
+                                      value: 'move',
+                                      child: Text('انتقال به پوشه'),
                                     ),
                                     PopupMenuItem(
                                       value: 'delete',

@@ -14,6 +14,7 @@ class DocumentStore {
 
   final Directory? _dir;
   final Map<String, WordDocumentModel> _memory = {};
+  final Map<String, DocumentFolder> _memoryFolders = {};
 
   static Future<DocumentStore> open() async {
     if (kIsWeb) return DocumentStore._(null);
@@ -66,6 +67,63 @@ class DocumentStore {
       final f = _file(id);
       if (await f.exists()) await f.delete();
     }
+  }
+
+  File get _foldersFile => File('${_dir!.path}/../folders.json');
+
+  Future<List<DocumentFolder>> listFolders() async {
+    if (_dir == null) {
+      return _memoryFolders.values.toList()
+        ..sort((a, b) => a.createdAt.compareTo(b.createdAt));
+    }
+    final f = _foldersFile;
+    if (!await f.exists()) return [];
+    try {
+      final raw = jsonDecode(await f.readAsString()) as List;
+      final folders =
+          raw
+              .map(
+                (e) => DocumentFolder.fromJson(
+                  Map<String, dynamic>.from(e as Map),
+                ),
+              )
+              .toList()
+            ..sort((a, b) => a.createdAt.compareTo(b.createdAt));
+      return folders;
+    } catch (_) {
+      return [];
+    }
+  }
+
+  Future<void> _writeFolders(List<DocumentFolder> folders) async {
+    if (_dir == null) return;
+    await _foldersFile.writeAsString(
+      jsonEncode(folders.map((f) => f.toJson()).toList()),
+      flush: true,
+    );
+  }
+
+  Future<void> saveFolder(DocumentFolder folder) async {
+    if (_dir == null) {
+      _memoryFolders[folder.id] = folder;
+      return;
+    }
+    final folders = await listFolders();
+    final i = folders.indexWhere((f) => f.id == folder.id);
+    if (i >= 0) {
+      folders[i] = folder;
+    } else {
+      folders.add(folder);
+    }
+    await _writeFolders(folders);
+  }
+
+  Future<void> deleteFolder(String id) async {
+    _memoryFolders.remove(id);
+    if (_dir == null) return;
+    final folders = await listFolders()
+      ..removeWhere((f) => f.id == id);
+    await _writeFolders(folders);
   }
 
   /// Small key/value settings (theme mode, model path) beside the documents.

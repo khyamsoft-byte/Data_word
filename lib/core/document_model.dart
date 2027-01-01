@@ -194,6 +194,7 @@ class WordDocumentModel {
     required this.createdAt,
     required this.updatedAt,
     this.sourceFileName,
+    this.folderId,
   });
 
   final String id;
@@ -203,6 +204,10 @@ class WordDocumentModel {
   final DateTime createdAt;
   DateTime updatedAt;
   final String? sourceFileName;
+
+  /// Folder this document lives in, or null for «بدون پوشه».
+  /// Old saved JSON has no folderId and loads as null.
+  String? folderId;
 
   String get plainText => blocks.map((b) => b.plainText).join('\n');
 
@@ -231,6 +236,7 @@ class WordDocumentModel {
     'createdAt': createdAt.toIso8601String(),
     'updatedAt': updatedAt.toIso8601String(),
     'sourceFileName': sourceFileName,
+    'folderId': folderId,
     'blocks': blocks.map((b) => b.toJson()).toList(),
   };
 
@@ -247,6 +253,7 @@ class WordDocumentModel {
     updatedAt:
         DateTime.tryParse(j['updatedAt'] as String? ?? '') ?? DateTime.now(),
     sourceFileName: j['sourceFileName'] as String?,
+    folderId: j['folderId'] as String?,
     blocks: ((j['blocks'] as List?) ?? const [])
         .map((e) => DocBlock.fromJson(Map<String, dynamic>.from(e as Map)))
         .toList(),
@@ -257,7 +264,10 @@ class WordDocumentModel {
   static WordDocumentModel decode(String s) =>
       WordDocumentModel.fromJson(jsonDecode(s) as Map<String, dynamic>);
 
-  static WordDocumentModel blank({String title = 'سند جدید'}) {
+  static WordDocumentModel blank({
+    String title = 'سند جدید',
+    String? folderId,
+  }) {
     final now = DateTime.now();
     return WordDocumentModel(
       id: now.microsecondsSinceEpoch.toString(),
@@ -265,6 +275,51 @@ class WordDocumentModel {
       blocks: const [DocBlock()],
       createdAt: now,
       updatedAt: now,
+      folderId: folderId,
+    );
+  }
+}
+
+/// A real document folder shown as a glass folder card on the dashboard.
+/// [seed] picks the artwork tone (even = verdant emerald/gold,
+/// odd = cream/light gray) and stays stable for the folder's lifetime.
+class DocumentFolder {
+  DocumentFolder({
+    required this.id,
+    required this.name,
+    required this.createdAt,
+    required this.seed,
+  });
+
+  final String id;
+  String name;
+  final DateTime createdAt;
+  final int seed;
+
+  bool get verdant => seed.isEven;
+
+  Map<String, dynamic> toJson() => {
+    'id': id,
+    'name': name,
+    'createdAt': createdAt.toIso8601String(),
+    'seed': seed,
+  };
+
+  factory DocumentFolder.fromJson(Map<String, dynamic> j) => DocumentFolder(
+    id: j['id'] as String,
+    name: j['name'] as String? ?? 'پوشه بدون نام',
+    createdAt:
+        DateTime.tryParse(j['createdAt'] as String? ?? '') ?? DateTime.now(),
+    seed: (j['seed'] as num?)?.toInt() ?? 0,
+  );
+
+  static DocumentFolder create(String name, {required int seed}) {
+    final now = DateTime.now();
+    return DocumentFolder(
+      id: 'folder-${now.microsecondsSinceEpoch}',
+      name: name.trim(),
+      createdAt: now,
+      seed: seed,
     );
   }
 }

@@ -6,6 +6,7 @@ class DocumentStore {
   DocumentStore._();
 
   final Map<String, WordDocumentModel> _memory = {};
+  final Map<String, DocumentFolder> _memoryFolders = {};
   final Map<String, dynamic> _settings = {};
 
   static Future<DocumentStore> open() async => DocumentStore._();
@@ -24,6 +25,15 @@ class DocumentStore {
   }
 
   Future<void> delete(String id) async => _memory.remove(id);
+
+  Future<List<DocumentFolder>> listFolders() async =>
+      _memoryFolders.values.toList()
+        ..sort((a, b) => a.createdAt.compareTo(b.createdAt));
+
+  Future<void> saveFolder(DocumentFolder folder) async =>
+      _memoryFolders[folder.id] = folder;
+
+  Future<void> deleteFolder(String id) async => _memoryFolders.remove(id);
 
   Future<Map<String, dynamic>> readSettings() async => Map.of(_settings);
 
