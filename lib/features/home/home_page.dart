@@ -1237,11 +1237,8 @@ class _TemplateCard extends StatelessWidget {
 }
 
 /// Document search with a gentle focus scale and gold shadow, wired
-/// to the same real title+body search. Fake glass since the stage-1
-/// perf fix: translucent gradient fill, border and top highlight
-/// instead of the package's shader surface, so scrolling the home
-/// page never samples the background behind the field. The clear
-/// button calls onClear, which clears controller and query together.
+/// to the same real title+body search. The bar's own
+/// clear button calls onChanged(''), so clearing stays in sync.
 class _SearchField extends StatefulWidget {
   const _SearchField({
     required this.controller,
@@ -1295,82 +1292,30 @@ class _SearchFieldState extends State<_SearchField> {
                   ]
                 : const [],
           ),
-          child: Container(
+          child: GlassSearchBar(
+            controller: widget.controller,
+            placeholder: 'جست‌وجو در عنوان و متن سندها…',
+            onChanged: widget.onChanged,
             height: 52,
-            decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(26),
-              gradient: LinearGradient(
-                begin: Alignment.topCenter,
-                end: Alignment.bottomCenter,
-                colors: isDark
-                    ? [
-                        AppColors.darkSurface.withValues(alpha: 0.82),
-                        AppColors.darkSurface.withValues(alpha: 0.58),
-                      ]
-                    : [
-                        Colors.white.withValues(alpha: 0.82),
-                        Colors.white.withValues(alpha: 0.58),
-                      ],
-              ),
-              border: Border.all(
-                color: gold.withValues(alpha: isDark ? 0.4 : 0.45),
-              ),
+            // Own layer + standard quality: one lightweight shader pass,
+            // the package's web/PWA fallback tier; never premium in a list.
+            useOwnLayer: true,
+            quality: GlassQuality.standard,
+            textDirection: TextDirection.rtl,
+            textStyle: TextStyle(
+              fontFamily: 'Lalezar',
+              fontSize: 14,
+              color: theme.colorScheme.onSurface,
             ),
-            child: Row(
-              children: [
-                Padding(
-                  padding: const EdgeInsetsDirectional.only(start: 16),
-                  child: HugeIcon(
-                    icon: HugeIcons.strokeRoundedSearch01,
-                    size: 21,
-                    color: isDark ? gold : AppColors.emerald,
-                  ),
-                ),
-                const SizedBox(width: 10),
-                Expanded(
-                  child: TextField(
-                    controller: widget.controller,
-                    onChanged: widget.onChanged,
-                    textDirection: TextDirection.rtl,
-                    cursorColor: isDark ? gold : AppColors.emerald,
-                    style: TextStyle(
-                      fontFamily: 'Lalezar',
-                      fontSize: 14,
-                      color: theme.colorScheme.onSurface,
-                    ),
-                    decoration: InputDecoration(
-                      border: InputBorder.none,
-                      enabledBorder: InputBorder.none,
-                      focusedBorder: InputBorder.none,
-                      isDense: true,
-                      contentPadding: EdgeInsets.zero,
-                      hintText: 'جست‌وجو در عنوان و متن سندها…',
-                      hintStyle: TextStyle(
-                        fontFamily: 'Lalezar',
-                        fontSize: 13.5,
-                        color: theme.colorScheme.onSurfaceVariant,
-                      ),
-                    ),
-                  ),
-                ),
-                if (widget.query.isNotEmpty)
-                  Semantics(
-                    button: true,
-                    label: 'پاک‌کردن جست‌وجو',
-                    child: IconButton(
-                      onPressed: widget.onClear,
-                      tooltip: 'پاک‌کردن جست‌وجو',
-                      icon: HugeIcon(
-                        icon: HugeIcons.strokeRoundedCancel01,
-                        size: 20,
-                        color: theme.colorScheme.onSurfaceVariant,
-                      ),
-                    ),
-                  )
-                else
-                  const SizedBox(width: 16),
-              ],
+            placeholderStyle: TextStyle(
+              fontFamily: 'Lalezar',
+              fontSize: 13.5,
+              color: theme.colorScheme.onSurfaceVariant,
             ),
+            searchIconColor: isDark ? gold : AppColors.emerald,
+            clearIconColor: theme.colorScheme.onSurfaceVariant,
+            clearButtonSemanticLabel: 'پاک‌کردن جست‌وجو',
+            cursorColor: isDark ? gold : AppColors.emerald,
           ),
         ),
       ),
