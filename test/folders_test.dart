@@ -79,6 +79,34 @@ void main() {
       expect(cubit.state.docsInFolder(folder.id).single.id, doc.id);
     });
 
+    test('createBlank with subject and chosen folder', () async {
+      final folder = await cubit.createFolder('قراردادها');
+      final doc = await cubit.createBlank(
+        title: '  قرارداد همکاری ۱۴۰۵  ',
+        folderId: folder.id,
+      );
+      expect(doc.title, 'قرارداد همکاری ۱۴۰۵');
+      expect(doc.folderId, folder.id);
+      expect(cubit.state.docsInFolder(folder.id).single.id, doc.id);
+    });
+
+    test('createBlank without folder and empty subject defaults', () async {
+      final doc = await cubit.createBlank(title: '   ');
+      expect(doc.title, 'سند بدون عنوان');
+      expect(doc.folderId, isNull);
+      expect(cubit.state.documents.single.id, doc.id);
+    });
+
+    test('createBlankInFolder keeps folder and takes subject', () async {
+      final folder = await cubit.createFolder('نامه‌ها');
+      final doc = await cubit.createBlankInFolder(
+        folder.id,
+        title: 'نامه به مدیریت',
+      );
+      expect(doc.title, 'نامه به مدیریت');
+      expect(doc.folderId, folder.id);
+    });
+
     test('moveDocument back to no folder', () async {
       final folder = await cubit.createFolder('پروژه‌ها');
       final doc = await cubit.createBlankInFolder(folder.id);

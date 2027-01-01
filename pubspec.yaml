@@ -1,7 +1,7 @@
 name: word_voice
 description: "تایپ صوتی فارسی و ویرایشگر سند Word با خروجی DOCX و PDF"
 publish_to: 'none'
-version: 0.1.9+10
+version: 0.1.10+11
 
 environment:
   sdk: ^3.14.4
@@ -29,6 +29,7 @@ dependencies:
   printing: ^6.0.0
   archive: ^4.8.3
   xml: ^7.2.0
+  shared_preferences: ^2.5.6
 
 dev_dependencies:
   flutter_test:
@@ -38,8 +39,14 @@ dev_dependencies:
 flutter:
   uses-material-design: true
   assets:
-    - assets/images/mic_datadate.png
+    - assets/images/mic_datadate.webp
     - assets/images/data_word_icon.webp
+    - assets/images/folder_new.webp
+    - assets/images/empty_documents.webp
+    - assets/images/templates/template_letter.webp
+    - assets/images/templates/template_minutes.webp
+    - assets/images/templates/template_contract.webp
+    - assets/images/templates/template_resume.webp
     - assets/fonts/Lalezar-Regular.ttf
     - assets/fonts/Vazirmatn-Regular.ttf
     - assets/fonts/Vazirmatn-Bold.ttf

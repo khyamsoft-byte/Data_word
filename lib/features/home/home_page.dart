@@ -18,6 +18,7 @@ import '../export/docx_codec.dart';
 import '../library/library_cubit.dart';
 import '../settings/settings_cubit.dart';
 import '../templates/document_templates.dart';
+import 'create_document_sheet.dart';
 import 'glass_folders.dart';
 import 'recent_list.dart';
 import 'recent_docs.dart';
@@ -178,8 +179,14 @@ class _HomePageState extends State<HomePage> {
     await library.load();
   }
 
+  /// «ساخت سند»: first the subject/folder sheet, then the editor.
   Future<void> _newDocument(BuildContext context) async {
-    final doc = await context.read<LibraryCubit>().createBlank();
+    final choice = await showCreateDocumentSheet(context);
+    if (choice == null || !context.mounted) return;
+    final doc = await context.read<LibraryCubit>().createBlank(
+      title: choice.title,
+      folderId: choice.folderId,
+    );
     if (context.mounted) await _openEditor(context, doc);
   }
 
@@ -199,8 +206,15 @@ class _HomePageState extends State<HomePage> {
   }
 
   Future<void> _newInFolder(BuildContext context, DocumentFolder folder) async {
+    // Same sheet, but the folder stays the one the user is inside.
+    final choice = await showCreateDocumentSheet(
+      context,
+      preselectedFolder: folder,
+    );
+    if (choice == null || !context.mounted) return;
     final doc = await context.read<LibraryCubit>().createBlankInFolder(
       folder.id,
+      title: choice.title,
     );
     if (context.mounted) await _openEditor(context, doc);
   }
@@ -270,22 +284,9 @@ class _HomePageState extends State<HomePage> {
                   SliverToBoxAdapter(child: _header(context, isDark)),
                   SliverToBoxAdapter(
                     child: Padding(
-                      padding: const EdgeInsets.fromLTRB(16, 4, 16, 0),
-                      child: Text(
-                        'سلام، امروز چه چیزی دیکته می‌کنید؟',
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: theme.textTheme.bodyMedium?.copyWith(
-                          color: theme.colorScheme.onSurfaceVariant,
-                        ),
-                      ),
-                    ),
-                  ),
-                  SliverToBoxAdapter(
-                    child: Padding(
                       // Extra top room: the hero microphone stands proud
-                      // of its card and must not clip into the greeting.
-                      padding: const EdgeInsets.fromLTRB(16, 28, 16, 0),
+                      // of its card and must not clip into the header.
+                      padding: const EdgeInsets.fromLTRB(16, 24, 16, 0),
                       child: _VoiceHero(onStart: () => _voiceDocument(context)),
                     ),
                   ),
@@ -482,7 +483,7 @@ class _HomePageState extends State<HomePage> {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final fade = isDark ? AppColors.darkBackground : AppColors.cream;
     return SizedBox(
-      height: 96,
+      height: 118,
       child: Stack(
         children: [
           ListView.separated(
@@ -558,6 +559,7 @@ class _HomePageState extends State<HomePage> {
       return SliverToBoxAdapter(
         child: _EmptyState(
           icon: HugeIcons.strokeRoundedNote01,
+          imageAsset: 'assets/images/empty_documents.webp',
           message: 'هنوز سندی ندارید.\nبا یکی از این راه‌ها شروع کنید:',
           actions: [
             _EmptyAction(
@@ -636,6 +638,7 @@ class _HomePageState extends State<HomePage> {
                   )
                 : _EmptyState(
                     icon: HugeIcons.strokeRoundedNote01,
+                    imageAsset: 'assets/images/empty_documents.webp',
                     message: 'در این بازه سندی نیست.',
                     actions: [
                       _EmptyAction(
@@ -817,38 +820,114 @@ class _VoiceHeroState extends State<_VoiceHero> {
                                 ),
                               ),
                               const SizedBox(height: 12),
-                              Container(
-                                constraints: const BoxConstraints(
-                                  minHeight: 40,
-                                ),
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 16,
-                                  vertical: 8,
-                                ),
-                                decoration: BoxDecoration(
-                                  borderRadius: BorderRadius.circular(999),
-                                  border: Border.all(
-                                    color: gold.withValues(alpha: 0.8),
+                              // Highlighted liquid-glass pill. The hero is
+                              // already a GlassContainer, so per the kit
+                              // rule this must not nest refractive glass:
+                              // the raised glass look is faked with a
+                              // translucent cream/gold gradient, a bright
+                              // specular top highlight, a gold rim and a
+                              // soft gold glow — no second shader layer.
+                              Semantics(
+                                button: true,
+                                label: 'شروع دیکته',
+                                child: Container(
+                                  constraints: const BoxConstraints(
+                                    minHeight: 44,
+                                    minWidth: 104,
                                   ),
-                                ),
-                                child: Row(
-                                  mainAxisSize: MainAxisSize.min,
-                                  children: [
-                                    Text(
-                                      'شروع دیکته',
-                                      style: TextStyle(
-                                        fontFamily: 'Lalezar',
-                                        fontWeight: FontWeight.w700,
-                                        color: gold,
+                                  decoration: BoxDecoration(
+                                    borderRadius: BorderRadius.circular(999),
+                                    gradient: LinearGradient(
+                                      begin: Alignment.topCenter,
+                                      end: Alignment.bottomCenter,
+                                      colors: [
+                                        AppColors.onEmerald.withValues(
+                                          alpha: 0.42,
+                                        ),
+                                        gold.withValues(alpha: 0.34),
+                                        AppColors.emerald.withValues(
+                                          alpha: 0.38,
+                                        ),
+                                      ],
+                                      stops: const [0, 0.45, 1],
+                                    ),
+                                    border: Border.all(
+                                      color: gold.withValues(alpha: 0.9),
+                                      width: 1.4,
+                                    ),
+                                    boxShadow: [
+                                      BoxShadow(
+                                        color: gold.withValues(alpha: 0.45),
+                                        blurRadius: 18,
+                                        spreadRadius: -2,
+                                        offset: const Offset(0, 6),
                                       ),
+                                      BoxShadow(
+                                        color: Colors.black.withValues(
+                                          alpha: 0.22,
+                                        ),
+                                        blurRadius: 10,
+                                        offset: const Offset(0, 4),
+                                      ),
+                                    ],
+                                  ),
+                                  child: ClipRRect(
+                                    borderRadius: BorderRadius.circular(999),
+                                    child: Stack(
+                                      children: [
+                                        // Specular highlight along the top
+                                        // edge, like light on raised glass.
+                                        Positioned(
+                                          top: 2,
+                                          left: 14,
+                                          right: 14,
+                                          height: 12,
+                                          child: DecoratedBox(
+                                            decoration: BoxDecoration(
+                                              borderRadius:
+                                                  BorderRadius.circular(999),
+                                              gradient: LinearGradient(
+                                                begin: Alignment.topCenter,
+                                                end: Alignment.bottomCenter,
+                                                colors: [
+                                                  Colors.white.withValues(
+                                                    alpha: 0.55,
+                                                  ),
+                                                  Colors.white.withValues(
+                                                    alpha: 0,
+                                                  ),
+                                                ],
+                                              ),
+                                            ),
+                                          ),
+                                        ),
+                                        Padding(
+                                          padding: const EdgeInsets.symmetric(
+                                            horizontal: 22,
+                                            vertical: 9,
+                                          ),
+                                          child: Text(
+                                            'شروع',
+                                            textAlign: TextAlign.center,
+                                            style: TextStyle(
+                                              fontFamily: 'Lalezar',
+                                              fontSize: 16,
+                                              fontWeight: FontWeight.w800,
+                                              color: AppColors.onEmerald,
+                                              shadows: [
+                                                Shadow(
+                                                  color: Colors.black
+                                                      .withValues(alpha: 0.35),
+                                                  blurRadius: 6,
+                                                  offset: const Offset(0, 1),
+                                                ),
+                                              ],
+                                            ),
+                                          ),
+                                        ),
+                                      ],
                                     ),
-                                    const SizedBox(width: 6),
-                                    HugeIcon(
-                                      icon: HugeIcons.strokeRoundedArrowLeft01,
-                                      color: gold,
-                                      size: 17,
-                                    ),
-                                  ],
+                                  ),
                                 ),
                               ),
                             ],
@@ -885,7 +964,7 @@ class _VoiceHeroState extends State<_VoiceHero> {
               tag: 'mic-hero',
               flightShuttleBuilder: _micFlightShuttle,
               child: Image.asset(
-                'assets/images/mic_datadate.png',
+                'assets/images/mic_datadate.webp',
                 height: 150,
                 fit: BoxFit.contain,
                 semanticLabel: 'میکروفون دیتادیت',
@@ -1063,12 +1142,13 @@ class _TemplateCard extends StatelessWidget {
   final DocumentTemplate template;
   final VoidCallback onTap;
 
-  List<List<dynamic>> get _icon => switch (template.id) {
-    'official-letter' => HugeIcons.strokeRoundedMail01,
-    'meeting-minutes' => HugeIcons.strokeRoundedUserGroup,
-    'contract' => HugeIcons.strokeRoundedBalanceScale,
-    'resume' => HugeIcons.strokeRoundedBriefcase01,
-    _ => HugeIcons.strokeRoundedDoc01,
+  /// Amir's 3D template artwork (2027-01-01), transparent WebP.
+  String? get _imageAsset => switch (template.id) {
+    'official-letter' => 'assets/images/templates/template_letter.webp',
+    'meeting-minutes' => 'assets/images/templates/template_minutes.webp',
+    'contract' => 'assets/images/templates/template_contract.webp',
+    'resume' => 'assets/images/templates/template_resume.webp',
+    _ => null,
   };
 
   String get _subtitle => switch (template.id) {
@@ -1092,7 +1172,7 @@ class _TemplateCard extends StatelessWidget {
           onTap: onTap,
           child: Container(
             width: 156,
-            padding: const EdgeInsets.all(12),
+            padding: const EdgeInsets.fromLTRB(12, 10, 12, 10),
             decoration: BoxDecoration(
               borderRadius: BorderRadius.circular(20),
               border: Border.all(
@@ -1104,22 +1184,30 @@ class _TemplateCard extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
-                Container(
-                  width: 40,
-                  height: 40,
-                  decoration: BoxDecoration(
-                    color: isDark ? AppColors.emerald : const Color(0xFFE4EFE9),
-                    shape: BoxShape.circle,
-                  ),
-                  child: Center(
-                    child: HugeIcon(
-                      icon: _icon,
-                      size: 20,
+                if (_imageAsset != null)
+                  Image.asset(
+                    _imageAsset!,
+                    width: 56,
+                    height: 56,
+                    fit: BoxFit.contain,
+                    // Decode at display size so the horizontal scroll
+                    // never janks on the full 384px artwork.
+                    cacheWidth: 168,
+                    cacheHeight: 168,
+                    excludeFromSemantics: true,
+                    errorBuilder: (_, _, _) => HugeIcon(
+                      icon: HugeIcons.strokeRoundedDoc01,
+                      size: 40,
                       color: isDark ? AppColors.onEmerald : AppColors.emerald,
                     ),
+                  )
+                else
+                  HugeIcon(
+                    icon: HugeIcons.strokeRoundedDoc01,
+                    size: 40,
+                    color: isDark ? AppColors.onEmerald : AppColors.emerald,
                   ),
-                ),
-                const SizedBox(height: 8),
+                const SizedBox(height: 4),
                 Text(
                   template.title,
                   maxLines: 1,
@@ -1537,11 +1625,16 @@ class _EmptyState extends StatelessWidget {
     required this.icon,
     required this.message,
     required this.actions,
+    this.imageAsset,
   });
 
   final List<List<dynamic>> icon;
   final String message;
   final List<_EmptyAction> actions;
+
+  /// Amir's 3D empty-folder artwork for the no-documents state; when
+  /// set it replaces the circled icon above the message.
+  final String? imageAsset;
 
   @override
   Widget build(BuildContext context) {
@@ -1551,23 +1644,34 @@ class _EmptyState extends StatelessWidget {
       padding: const EdgeInsets.fromLTRB(24, 12, 24, 24),
       child: Column(
         children: [
-          Container(
-            width: 72,
-            height: 72,
-            decoration: BoxDecoration(
-              shape: BoxShape.circle,
-              color: isDark ? AppColors.darkSurface : Colors.white,
-              border: Border.all(
-                color: (isDark ? AppColors.goldDark : AppColors.goldLight)
-                    .withValues(alpha: 0.45),
+          if (imageAsset != null)
+            Image.asset(
+              imageAsset!,
+              width: 132,
+              height: 132,
+              fit: BoxFit.contain,
+              cacheWidth: 396,
+              cacheHeight: 396,
+              excludeFromSemantics: true,
+            )
+          else
+            Container(
+              width: 72,
+              height: 72,
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                color: isDark ? AppColors.darkSurface : Colors.white,
+                border: Border.all(
+                  color: (isDark ? AppColors.goldDark : AppColors.goldLight)
+                      .withValues(alpha: 0.45),
+                ),
+              ),
+              child: HugeIcon(
+                icon: icon,
+                size: 32,
+                color: isDark ? AppColors.goldDark : AppColors.emerald,
               ),
             ),
-            child: HugeIcon(
-              icon: icon,
-              size: 32,
-              color: isDark ? AppColors.goldDark : AppColors.emerald,
-            ),
-          ),
           const SizedBox(height: 16),
           Text(
             message,
@@ -1624,7 +1728,7 @@ Widget _micFlightShuttle(
     type: MaterialType.transparency,
     child: FittedBox(
       fit: BoxFit.contain,
-      child: Image.asset('assets/images/mic_datadate.png', height: 150),
+      child: Image.asset('assets/images/mic_datadate.webp', height: 150),
     ),
   );
 }

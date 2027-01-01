@@ -157,8 +157,27 @@ ${header ? '<w:headerReference w:type="default" r:id="rId3"/>' : ''}
 ${footer ? '<w:footerReference w:type="default" r:id="rId4"/>' : ''}
 <w:pgSz w:w="${_cmToTwips(wCm)}" w:h="${_cmToTwips(hCm)}"${doc.page.landscape ? ' w:orient="landscape"' : ''}/>
 <w:pgMar w:top="$margin" w:right="$margin" w:bottom="$margin" w:left="$margin" w:header="720" w:footer="720"/>
-<w:bidi/>
+${_pageBordersXml(doc.page)}<w:bidi/>
 </w:sectPr></w:body></w:document>''';
+  }
+
+  /// «کادربندی» page frame as Word page borders (w:pgBorders).
+  /// w:sz is in eighths of a point; thick doubles the chosen width.
+  static String _pageBordersXml(PageSetup page) {
+    if (!page.hasBorder) return '';
+    final val = page.borderStyle == PageBorderStyle.double
+        ? 'double'
+        : 'single';
+    final widthPt =
+        page.borderWidthPt *
+        (page.borderStyle == PageBorderStyle.thick ? 2.5 : 1);
+    final sz = (widthPt * 8).round().clamp(2, 96);
+    final color = _esc(page.borderColorHex.replaceAll('#', ''));
+    String side(String name) =>
+        '<w:$name w:val="$val" w:sz="$sz" w:space="12" w:color="$color"/>';
+    return '<w:pgBorders w:offsetFrom="text">'
+        '${side('top')}${side('left')}${side('bottom')}${side('right')}'
+        '</w:pgBorders>\n';
   }
 
   static String _paragraphXml(DocBlock block) {
@@ -482,6 +501,25 @@ $runs</w:p></w:ftr>''';
       }
     }
 
+    final pgBorders = _child(sectPr, 'pgBorders');
+    final borderSide = pgBorders == null ? null : _child(pgBorders, 'top');
+    final borderVal = borderSide?.getAttribute('val', namespaceUri: _w);
+    if (borderVal != null && borderVal != 'nil' && borderVal != 'none') {
+      final sz = int.tryParse(
+        borderSide?.getAttribute('sz', namespaceUri: _w) ?? '',
+      );
+      final widthPt = sz == null ? 1.0 : sz / 8;
+      setup = setup.copyWith(
+        borderStyle: borderVal == 'double'
+            ? PageBorderStyle.double
+            : widthPt >= 2.5
+            ? PageBorderStyle.thick
+            : PageBorderStyle.single,
+        borderColorHex:
+            borderSide?.getAttribute('color', namespaceUri: _w) ?? '064E3B',
+        borderWidthPt: widthPt.clamp(0.5, 3).toDouble(),
+      );
+    }
     final header = partText('word/header1.xml');
     final footer = partText('word/footer1.xml');
     setup = setup.copyWith(

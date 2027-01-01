@@ -131,8 +131,18 @@ class LibraryCubit extends Cubit<LibraryState> {
     }
   }
 
-  Future<WordDocumentModel> createBlank() async {
-    final doc = WordDocumentModel.blank();
+  /// Creates a blank document from the «ساخت سند» sheet: [title] is the
+  /// subject the user typed (empty falls back to «سند بدون عنوان») and
+  /// [folderId] the chosen folder, or null for «بدون پوشه».
+  Future<WordDocumentModel> createBlank({
+    String? title,
+    String? folderId,
+  }) async {
+    final subject = title?.trim() ?? '';
+    final doc = WordDocumentModel.blank(
+      title: subject.isEmpty ? 'سند بدون عنوان' : subject,
+      folderId: folderId,
+    );
     await store.save(doc);
     await load();
     return doc;
@@ -266,10 +276,8 @@ class LibraryCubit extends Cubit<LibraryState> {
     await load();
   }
 
-  Future<WordDocumentModel> createBlankInFolder(String folderId) async {
-    final doc = WordDocumentModel.blank(folderId: folderId);
-    await store.save(doc);
-    await load();
-    return doc;
-  }
+  Future<WordDocumentModel> createBlankInFolder(
+    String folderId, {
+    String? title,
+  }) => createBlank(title: title, folderId: folderId);
 }

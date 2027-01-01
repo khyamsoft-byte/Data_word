@@ -11,13 +11,17 @@ import 'pdf_exporter.dart';
 abstract final class ExportService {
   static Uint8List docxBytes(WordDocumentModel doc) => DocxCodec.write(doc);
 
-  static Future<Uint8List> pdfBytes(WordDocumentModel doc) async {
+  static Future<Uint8List> pdfBytes(
+    WordDocumentModel doc, {
+    Map<String, Uint8List> customFonts = const {},
+  }) async {
     final regular = await rootBundle.load('assets/fonts/Lalezar-Regular.ttf');
     final bold = await rootBundle.load('assets/fonts/Lalezar-Regular.ttf');
     return PdfExporter.build(
       doc,
       regularFont: regular.buffer.asUint8List(),
       boldFont: bold.buffer.asUint8List(),
+      customFonts: customFonts,
     );
   }
 
@@ -30,14 +34,23 @@ abstract final class ExportService {
   static Future<String> saveToFile(
     WordDocumentModel doc, {
     required bool pdf,
+    Map<String, Uint8List> customFonts = const {},
   }) async {
-    final bytes = pdf ? await pdfBytes(doc) : docxBytes(doc);
+    final bytes = pdf
+        ? await pdfBytes(doc, customFonts: customFonts)
+        : docxBytes(doc);
     final ext = pdf ? 'pdf' : 'docx';
     return saveExportFile(bytes, '${_safeName(doc.title)}.$ext');
   }
 
-  static Future<void> share(WordDocumentModel doc, {required bool pdf}) async {
-    final bytes = pdf ? await pdfBytes(doc) : docxBytes(doc);
+  static Future<void> share(
+    WordDocumentModel doc, {
+    required bool pdf,
+    Map<String, Uint8List> customFonts = const {},
+  }) async {
+    final bytes = pdf
+        ? await pdfBytes(doc, customFonts: customFonts)
+        : docxBytes(doc);
     final ext = pdf ? 'pdf' : 'docx';
     await SharePlus.instance.share(
       ShareParams(
@@ -54,8 +67,11 @@ abstract final class ExportService {
   }
 
   /// System print dialog with PDF preview (printing package).
-  static Future<void> printPreview(WordDocumentModel doc) async {
-    final bytes = await pdfBytes(doc);
+  static Future<void> printPreview(
+    WordDocumentModel doc, {
+    Map<String, Uint8List> customFonts = const {},
+  }) async {
+    final bytes = await pdfBytes(doc, customFonts: customFonts);
     await Printing.layoutPdf(name: doc.title, onLayout: (_) async => bytes);
   }
 }

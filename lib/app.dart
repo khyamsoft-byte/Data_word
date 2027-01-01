@@ -5,6 +5,7 @@ import 'package:flutter_quill/flutter_quill.dart';
 
 import 'core/app_background.dart';
 import 'core/app_theme.dart';
+import 'features/fonts/custom_fonts_cubit.dart';
 import 'features/home/home_page.dart';
 import 'features/library/document_store.dart';
 import 'features/library/library_cubit.dart';
@@ -21,6 +22,7 @@ class DataWordApp extends StatelessWidget {
       providers: [
         BlocProvider(create: (_) => SettingsCubit(store)..load()),
         BlocProvider(create: (_) => LibraryCubit(store)..load()),
+        BlocProvider(create: (_) => CustomFontsCubit(store)..load()),
       ],
       child: BlocBuilder<SettingsCubit, SettingsState>(
         builder: (context, settings) => MaterialApp(

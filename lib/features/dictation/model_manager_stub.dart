@@ -6,6 +6,12 @@ class ModelManager {
 
   Future<(String, String)?> existingPaths() async => null;
 
+  Future<int> downloadedBytes() async => 0;
+
+  Future<void> deleteModel() async {
+    throw StateError('کتابخانه‌ای روی این پلتفرم دانلود نشده است.');
+  }
+
   Future<(String, String)> download(
     void Function(double progress) onProgress,
   ) async {

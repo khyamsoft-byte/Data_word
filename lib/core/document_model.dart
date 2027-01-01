@@ -17,6 +17,18 @@ extension PageSizeKindX on PageSizeKind {
   };
 }
 
+/// Page frame («کادربندی») style around the whole page.
+enum PageBorderStyle { none, single, double, thick }
+
+extension PageBorderStyleX on PageBorderStyle {
+  String get label => switch (this) {
+    PageBorderStyle.none => 'بدون کادر',
+    PageBorderStyle.single => 'ساده',
+    PageBorderStyle.double => 'دوخط',
+    PageBorderStyle.thick => 'ضخیم',
+  };
+}
+
 class PageSetup {
   const PageSetup({
     this.size = PageSizeKind.a4,
@@ -25,6 +37,9 @@ class PageSetup {
     this.headerText = '',
     this.footerText = '',
     this.showPageNumber = true,
+    this.borderStyle = PageBorderStyle.none,
+    this.borderColorHex = '064E3B',
+    this.borderWidthPt = 1.0,
   });
 
   final PageSizeKind size;
@@ -33,6 +48,14 @@ class PageSetup {
   final String headerText;
   final String footerText;
   final bool showPageNumber;
+
+  /// «کادربندی» page frame; old saved JSON has none of these fields and
+  /// loads as no border with the emerald/1pt defaults.
+  final PageBorderStyle borderStyle;
+  final String borderColorHex;
+  final double borderWidthPt;
+
+  bool get hasBorder => borderStyle != PageBorderStyle.none;
 
   (double, double) get pageCm {
     final (w, h) = size.sizeCm;
@@ -46,6 +69,9 @@ class PageSetup {
     String? headerText,
     String? footerText,
     bool? showPageNumber,
+    PageBorderStyle? borderStyle,
+    String? borderColorHex,
+    double? borderWidthPt,
   }) => PageSetup(
     size: size ?? this.size,
     landscape: landscape ?? this.landscape,
@@ -53,6 +79,9 @@ class PageSetup {
     headerText: headerText ?? this.headerText,
     footerText: footerText ?? this.footerText,
     showPageNumber: showPageNumber ?? this.showPageNumber,
+    borderStyle: borderStyle ?? this.borderStyle,
+    borderColorHex: borderColorHex ?? this.borderColorHex,
+    borderWidthPt: borderWidthPt ?? this.borderWidthPt,
   );
 
   Map<String, dynamic> toJson() => {
@@ -62,6 +91,9 @@ class PageSetup {
     'headerText': headerText,
     'footerText': footerText,
     'showPageNumber': showPageNumber,
+    'borderStyle': borderStyle.name,
+    'borderColorHex': borderColorHex,
+    'borderWidthPt': borderWidthPt,
   };
 
   factory PageSetup.fromJson(Map<String, dynamic> j) => PageSetup(
@@ -74,6 +106,12 @@ class PageSetup {
     headerText: j['headerText'] as String? ?? '',
     footerText: j['footerText'] as String? ?? '',
     showPageNumber: j['showPageNumber'] != false,
+    borderStyle: PageBorderStyle.values.firstWhere(
+      (e) => e.name == j['borderStyle'],
+      orElse: () => PageBorderStyle.none,
+    ),
+    borderColorHex: j['borderColorHex'] as String? ?? '064E3B',
+    borderWidthPt: (j['borderWidthPt'] as num?)?.toDouble() ?? 1.0,
   );
 }
 

@@ -82,12 +82,14 @@ class FoldersSection extends StatelessWidget {
                           child: Row(
                             mainAxisSize: MainAxisSize.min,
                             children: [
-                              HugeIcon(
-                                icon: HugeIcons.strokeRoundedPlusSign,
-                                size: 17,
-                                color: isDark
-                                    ? AppColors.goldDark
-                                    : AppColors.emerald,
+                              Image.asset(
+                                'assets/images/folder_new.webp',
+                                width: 30,
+                                height: 30,
+                                fit: BoxFit.contain,
+                                cacheWidth: 90,
+                                cacheHeight: 90,
+                                excludeFromSemantics: true,
                               ),
                               const SizedBox(width: 5),
                               Text(
@@ -218,10 +220,14 @@ class _EmptyFoldersCard extends StatelessWidget {
         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 20),
         child: Column(
           children: [
-            HugeIcon(
-              icon: HugeIcons.strokeRoundedFolder01,
-              size: 30,
-              color: p.muted,
+            Image.asset(
+              'assets/images/folder_new.webp',
+              width: 76,
+              height: 76,
+              fit: BoxFit.contain,
+              cacheWidth: 228,
+              cacheHeight: 228,
+              excludeFromSemantics: true,
             ),
             const SizedBox(height: 8),
             Text(
@@ -237,10 +243,14 @@ class _EmptyFoldersCard extends StatelessWidget {
             const SizedBox(height: 12),
             FilledButton.icon(
               onPressed: onCreate,
-              icon: const HugeIcon(
-                icon: HugeIcons.strokeRoundedPlusSign,
-                color: AppColors.onEmerald,
-                size: 18,
+              icon: Image.asset(
+                'assets/images/folder_new.webp',
+                width: 24,
+                height: 24,
+                fit: BoxFit.contain,
+                cacheWidth: 72,
+                cacheHeight: 72,
+                excludeFromSemantics: true,
               ),
               label: const Text('ساخت پوشه'),
             ),

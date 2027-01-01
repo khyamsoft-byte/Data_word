@@ -14,9 +14,16 @@ abstract final class PdfExporter {
     WordDocumentModel doc, {
     required Uint8List regularFont,
     required Uint8List boldFont,
+    Map<String, Uint8List> customFonts = const {},
   }) async {
     final regular = pw.Font.ttf(ByteData.view(regularFont.buffer));
     final bold = pw.Font.ttf(ByteData.view(boldFont.buffer));
+    // User-added fonts («افزودن فونت»): embedded from their stored bytes
+    // when a run names them; unknown families fall back to Lalezar.
+    final embedded = <String, pw.Font>{
+      for (final e in customFonts.entries)
+        e.key: pw.Font.ttf(ByteData.view(e.value.buffer)),
+    };
     final (wCm, hCm) = doc.page.pageCm;
     final format = PdfPageFormat(
       wCm * PdfPageFormat.cm,
@@ -32,12 +39,17 @@ abstract final class PdfExporter {
       } else {
         numberedIndex = 0;
       }
-      widgets.add(_blockWidget(block, regular, bold, numberedIndex));
+      widgets.add(_blockWidget(block, regular, bold, numberedIndex, embedded));
     }
     pdf.addPage(
       pw.MultiPage(
-        pageFormat: format,
-        textDirection: pw.TextDirection.rtl,
+        pageTheme: pw.PageTheme(
+          pageFormat: format,
+          textDirection: pw.TextDirection.rtl,
+          buildBackground: doc.page.hasBorder
+              ? (ctx) => _pageBorder(doc.page)
+              : null,
+        ),
         header: doc.page.headerText.trim().isEmpty
             ? null
             : (ctx) => pw.Padding(
@@ -93,11 +105,36 @@ abstract final class PdfExporter {
     _ => 13,
   };
 
+  /// «کادربندی» frame drawn on every PDF page, inset inside the margin.
+  static pw.Widget _pageBorder(PageSetup page) {
+    final color = PdfColor.fromHex(page.borderColorHex.replaceAll('#', ''));
+    final width =
+        page.borderWidthPt *
+        (page.borderStyle == PageBorderStyle.thick ? 2.5 : 1);
+    pw.Widget frame(double inset, pw.Widget? child) => pw.Padding(
+      padding: pw.EdgeInsets.all(inset),
+      child: pw.Container(
+        decoration: pw.BoxDecoration(
+          border: pw.Border.all(color: color, width: width),
+        ),
+        child: child,
+      ),
+    );
+    final inset = page.marginCm * PdfPageFormat.cm * 0.55;
+    return pw.FullPage(
+      ignoreMargins: true,
+      child: page.borderStyle == PageBorderStyle.double
+          ? frame(inset, frame(3.5, null))
+          : frame(inset, null),
+    );
+  }
+
   static pw.Widget _blockWidget(
     DocBlock block,
     pw.Font regular,
     pw.Font bold,
     int numberedIndex,
+    Map<String, pw.Font> embedded,
   ) {
     final isHeading =
         block.kind == BlockKind.heading1 ||
@@ -125,7 +162,9 @@ abstract final class PdfExporter {
         pw.TextSpan(
           text: run.text,
           style: pw.TextStyle(
-            font: (run.bold || isHeading) ? bold : regular,
+            font:
+                embedded[run.fontFamily] ??
+                ((run.bold || isHeading) ? bold : regular),
             fontSize: run.fontSize ?? _baseSize(block.kind),
             fontStyle: run.italic ? pw.FontStyle.italic : pw.FontStyle.normal,
             decoration: run.underline ? pw.TextDecoration.underline : null,

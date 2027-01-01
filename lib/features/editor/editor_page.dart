@@ -11,9 +11,11 @@ import '../../core/motion/data_word_page_transitions.dart';
 import '../../core/document_model.dart';
 import '../../core/persian.dart';
 import '../dictation/dictation_cubit.dart';
+import '../dictation/live_text.dart';
 import '../dictation/model_manager.dart';
 import '../dictation/tinyasr_engine.dart';
 import '../export/export_service.dart';
+import '../fonts/custom_fonts_cubit.dart';
 import '../library/library_cubit.dart';
 import 'editor_cubit.dart';
 import 'format_toolbar.dart';
@@ -94,6 +96,15 @@ class _EditorViewState extends State<_EditorView> {
       text,
       TextSelection.collapsed(offset: index + text.length),
     );
+    // Dictated paragraphs are justified («تراز دوطرفه») in the editor
+    // and stay justified in DOCX (w:jc both) / PDF export.
+    if (text.isNotEmpty) {
+      _controller.formatText(
+        index,
+        text.length,
+        Attribute.fromKeyValue('align', 'justify'),
+      );
+    }
     _focusNode.requestFocus();
   }
 
@@ -117,12 +128,18 @@ class _EditorViewState extends State<_EditorView> {
     final cubit = context.read<EditorCubit>();
     await cubit.saveNow();
     try {
+      final customFonts = context.read<CustomFontsCubit>().state.bytesByName;
       if (share) {
-        await ExportService.share(cubit.state.document, pdf: pdf);
+        await ExportService.share(
+          cubit.state.document,
+          pdf: pdf,
+          customFonts: customFonts,
+        );
       } else {
         final path = await ExportService.saveToFile(
           cubit.state.document,
           pdf: pdf,
+          customFonts: customFonts,
         );
         _snack('فایل ذخیره شد: $path');
       }
@@ -137,7 +154,10 @@ class _EditorViewState extends State<_EditorView> {
     final cubit = context.read<EditorCubit>();
     await cubit.saveNow();
     try {
-      await ExportService.printPreview(cubit.state.document);
+      await ExportService.printPreview(
+        cubit.state.document,
+        customFonts: context.read<CustomFontsCubit>().state.bytesByName,
+      );
     } catch (_) {
       _snack('پیش‌نمایش چاپ ممکن نشد.');
     }
@@ -173,6 +193,7 @@ class _EditorViewState extends State<_EditorView> {
   }
 
   void _showFormatPanel() {
+    final fontsCubit = context.read<CustomFontsCubit>();
     showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
@@ -191,7 +212,10 @@ class _EditorViewState extends State<_EditorView> {
           child: SoftSheet(
             title: 'قالب‌بندی پیشرفته',
             child: SingleChildScrollView(
-              child: FormatPanel(controller: _controller),
+              child: BlocProvider.value(
+                value: fontsCubit,
+                child: FormatPanel(controller: _controller),
+              ),
             ),
           ),
         ),
@@ -467,157 +491,205 @@ class _PageView extends StatelessWidget {
           controller: scrollController,
           padding: const EdgeInsets.fromLTRB(12, 4, 12, 96),
           child: Center(
-            child: Container(
-              width: pageWidth,
-              constraints: BoxConstraints(minHeight: pageHeight),
-              decoration: BoxDecoration(
-                color: AppColors.page,
-                borderRadius: BorderRadius.circular(10),
-                boxShadow: const [
-                  BoxShadow(
-                    color: Colors.black12,
-                    blurRadius: 22,
-                    offset: Offset(0, 6),
-                  ),
-                ],
-              ),
-              padding: EdgeInsets.fromLTRB(
-                margin,
-                margin * 0.8,
-                margin,
-                margin,
-              ),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  if (page.headerText.trim().isNotEmpty) ...[
-                    Text(
-                      page.headerText,
-                      textAlign: TextAlign.center,
-                      style: const TextStyle(
-                        fontFamily: 'Lalezar',
-                        fontSize: 11,
-                        color: AppColors.emerald,
+            child: Stack(
+              children: [
+                Container(
+                  width: pageWidth,
+                  constraints: BoxConstraints(minHeight: pageHeight),
+                  decoration: BoxDecoration(
+                    color: AppColors.page,
+                    borderRadius: BorderRadius.circular(10),
+                    boxShadow: const [
+                      BoxShadow(
+                        color: Colors.black12,
+                        blurRadius: 22,
+                        offset: Offset(0, 6),
                       ),
-                    ),
-                    const SizedBox(height: 14),
-                  ],
-                  QuillEditor.basic(
-                    controller: controller,
-                    focusNode: focusNode,
-                    config: QuillEditorConfig(
-                      placeholder: 'اینجا بنویسید یا با میکروفون دیکته کنید…',
-                      padding: EdgeInsets.zero,
-                      customStyles: DefaultStyles(
-                        paragraph: DefaultTextBlockStyle(
-                          const TextStyle(
+                    ],
+                  ),
+                  padding: EdgeInsets.fromLTRB(
+                    margin,
+                    margin * 0.8,
+                    margin,
+                    margin,
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      if (page.headerText.trim().isNotEmpty) ...[
+                        Text(
+                          page.headerText,
+                          textAlign: TextAlign.center,
+                          style: const TextStyle(
                             fontFamily: 'Lalezar',
-                            fontSize: 14,
-                            height: 1.5,
-                            color: AppColors.pageText,
-                          ),
-                          const HorizontalSpacing(0, 0),
-                          const VerticalSpacing(0, 8),
-                          const VerticalSpacing(0, 0),
-                          null,
-                        ),
-                        h1: DefaultTextBlockStyle(
-                          const TextStyle(
-                            fontFamily: 'Lalezar',
-                            fontSize: 22,
-                            fontWeight: FontWeight.w800,
-                            height: 1.4,
+                            fontSize: 11,
                             color: AppColors.emerald,
                           ),
-                          const HorizontalSpacing(0, 0),
-                          const VerticalSpacing(10, 8),
-                          const VerticalSpacing(0, 0),
-                          null,
                         ),
-                        h2: DefaultTextBlockStyle(
-                          const TextStyle(
-                            fontFamily: 'Lalezar',
-                            fontSize: 18,
-                            fontWeight: FontWeight.w700,
-                            height: 1.4,
-                            color: AppColors.emerald,
-                          ),
-                          const HorizontalSpacing(0, 0),
-                          const VerticalSpacing(8, 6),
-                          const VerticalSpacing(0, 0),
-                          null,
-                        ),
-                        h3: DefaultTextBlockStyle(
-                          const TextStyle(
-                            fontFamily: 'Lalezar',
-                            fontSize: 16,
-                            fontWeight: FontWeight.w700,
-                            height: 1.4,
-                            color: AppColors.emerald,
-                          ),
-                          const HorizontalSpacing(0, 0),
-                          const VerticalSpacing(8, 6),
-                          const VerticalSpacing(0, 0),
-                          null,
-                        ),
-                        quote: DefaultTextBlockStyle(
-                          const TextStyle(
-                            fontFamily: 'Lalezar',
-                            fontSize: 14,
-                            fontStyle: FontStyle.italic,
-                            height: 1.6,
-                            color: AppColors.emerald,
-                          ),
-                          const HorizontalSpacing(16, 0),
-                          const VerticalSpacing(6, 8),
-                          const VerticalSpacing(0, 0),
-                          const BoxDecoration(
-                            border: Border(
-                              right: BorderSide(
-                                color: AppColors.goldLight,
-                                width: 3,
+                        const SizedBox(height: 14),
+                      ],
+                      QuillEditor.basic(
+                        controller: controller,
+                        focusNode: focusNode,
+                        config: QuillEditorConfig(
+                          placeholder:
+                              'اینجا بنویسید یا با میکروفون دیکته کنید…',
+                          padding: EdgeInsets.zero,
+                          customStyles: DefaultStyles(
+                            paragraph: DefaultTextBlockStyle(
+                              const TextStyle(
+                                fontFamily: 'Lalezar',
+                                fontSize: 14,
+                                height: 1.5,
+                                color: AppColors.pageText,
                               ),
+                              const HorizontalSpacing(0, 0),
+                              const VerticalSpacing(0, 8),
+                              const VerticalSpacing(0, 0),
+                              null,
+                            ),
+                            h1: DefaultTextBlockStyle(
+                              const TextStyle(
+                                fontFamily: 'Lalezar',
+                                fontSize: 22,
+                                fontWeight: FontWeight.w800,
+                                height: 1.4,
+                                color: AppColors.emerald,
+                              ),
+                              const HorizontalSpacing(0, 0),
+                              const VerticalSpacing(10, 8),
+                              const VerticalSpacing(0, 0),
+                              null,
+                            ),
+                            h2: DefaultTextBlockStyle(
+                              const TextStyle(
+                                fontFamily: 'Lalezar',
+                                fontSize: 18,
+                                fontWeight: FontWeight.w700,
+                                height: 1.4,
+                                color: AppColors.emerald,
+                              ),
+                              const HorizontalSpacing(0, 0),
+                              const VerticalSpacing(8, 6),
+                              const VerticalSpacing(0, 0),
+                              null,
+                            ),
+                            h3: DefaultTextBlockStyle(
+                              const TextStyle(
+                                fontFamily: 'Lalezar',
+                                fontSize: 16,
+                                fontWeight: FontWeight.w700,
+                                height: 1.4,
+                                color: AppColors.emerald,
+                              ),
+                              const HorizontalSpacing(0, 0),
+                              const VerticalSpacing(8, 6),
+                              const VerticalSpacing(0, 0),
+                              null,
+                            ),
+                            quote: DefaultTextBlockStyle(
+                              const TextStyle(
+                                fontFamily: 'Lalezar',
+                                fontSize: 14,
+                                fontStyle: FontStyle.italic,
+                                height: 1.6,
+                                color: AppColors.emerald,
+                              ),
+                              const HorizontalSpacing(16, 0),
+                              const VerticalSpacing(6, 8),
+                              const VerticalSpacing(0, 0),
+                              const BoxDecoration(
+                                border: Border(
+                                  right: BorderSide(
+                                    color: AppColors.goldLight,
+                                    width: 3,
+                                  ),
+                                ),
+                              ),
+                            ),
+                            placeHolder: DefaultTextBlockStyle(
+                              const TextStyle(
+                                fontFamily: 'Lalezar',
+                                fontSize: 14,
+                                height: 1.5,
+                                color: Colors.black38,
+                              ),
+                              const HorizontalSpacing(0, 0),
+                              const VerticalSpacing(0, 8),
+                              const VerticalSpacing(0, 0),
+                              null,
                             ),
                           ),
                         ),
-                        placeHolder: DefaultTextBlockStyle(
-                          const TextStyle(
-                            fontFamily: 'Lalezar',
-                            fontSize: 14,
-                            height: 1.5,
-                            color: Colors.black38,
-                          ),
-                          const HorizontalSpacing(0, 0),
-                          const VerticalSpacing(0, 8),
-                          const VerticalSpacing(0, 0),
-                          null,
-                        ),
                       ),
+                      if (page.footerText.trim().isNotEmpty ||
+                          page.showPageNumber) ...[
+                        const SizedBox(height: 18),
+                        Text(
+                          [
+                            if (page.footerText.trim().isNotEmpty)
+                              page.footerText,
+                            if (page.showPageNumber) 'صفحه ۱',
+                          ].join('  |  '),
+                          textAlign: TextAlign.center,
+                          style: const TextStyle(
+                            fontFamily: 'Lalezar',
+                            fontSize: 10,
+                            color: Colors.black54,
+                          ),
+                        ),
+                      ],
+                    ],
+                  ),
+                ),
+                // «کادربندی» live frame over the white page, inset inside
+                // the margin exactly like the DOCX/PDF output.
+                if (page.hasBorder)
+                  Positioned.fill(
+                    child: IgnorePointer(
+                      child: _PageBorderFrame(page: page, margin: margin),
                     ),
                   ),
-                  if (page.footerText.trim().isNotEmpty ||
-                      page.showPageNumber) ...[
-                    const SizedBox(height: 18),
-                    Text(
-                      [
-                        if (page.footerText.trim().isNotEmpty) page.footerText,
-                        if (page.showPageNumber) 'صفحه ۱',
-                      ].join('  |  '),
-                      textAlign: TextAlign.center,
-                      style: const TextStyle(
-                        fontFamily: 'Lalezar',
-                        fontSize: 10,
-                        color: Colors.black54,
-                      ),
-                    ),
-                  ],
-                ],
-              ),
+              ],
             ),
           ),
         );
       },
     );
+  }
+}
+
+/// Draws the page frame (single / double / thick) in the editor and in
+/// the page-setup mini preview.
+class _PageBorderFrame extends StatelessWidget {
+  const _PageBorderFrame({required this.page, required this.margin});
+
+  final PageSetup page;
+
+  /// Page margin in logical pixels at the current scale.
+  final double margin;
+
+  @override
+  Widget build(BuildContext context) {
+    final color = Color(
+      int.parse('FF${page.borderColorHex.replaceAll('#', '')}', radix: 16),
+    );
+    final width =
+        page.borderWidthPt *
+        (page.borderStyle == PageBorderStyle.thick ? 2.5 : 1);
+    Widget frame(double inset, Widget? child) => Padding(
+      padding: EdgeInsets.all(inset),
+      child: Container(
+        decoration: BoxDecoration(
+          border: Border.all(color: color, width: width),
+        ),
+        child: child,
+      ),
+    );
+    final inset = margin * 0.55;
+    return page.borderStyle == PageBorderStyle.double
+        ? frame(inset, frame(3.5, null))
+        : frame(inset, null);
   }
 }
 
@@ -983,7 +1055,23 @@ class _PageSetupSheet extends StatelessWidget {
                           decoration: BoxDecoration(
                             color: AppColors.page,
                             borderRadius: BorderRadius.circular(8),
-                            border: Border.all(color: p.border),
+                            border: Border.all(
+                              color: page.hasBorder
+                                  ? Color(
+                                      int.parse(
+                                        'FF${page.borderColorHex.replaceAll('#', '')}',
+                                        radix: 16,
+                                      ),
+                                    )
+                                  : p.border,
+                              width: page.hasBorder
+                                  ? page.borderWidthPt *
+                                        (page.borderStyle ==
+                                                PageBorderStyle.thick
+                                            ? 2.5
+                                            : 1)
+                                  : 1,
+                            ),
                             boxShadow: [
                               BoxShadow(
                                 color: p.shadow,
@@ -1109,6 +1197,121 @@ class _PageSetupSheet extends StatelessWidget {
                       ],
                     ),
                   ),
+                  const SizedBox(height: 18),
+                  const SoftLabel('کادربندی صفحه'),
+                  CapsuleSegmented<PageBorderStyle>(
+                    options: const [
+                      (PageBorderStyle.none, 'بدون کادر'),
+                      (PageBorderStyle.single, 'ساده'),
+                      (PageBorderStyle.double, 'دوخط'),
+                      (PageBorderStyle.thick, 'ضخیم'),
+                    ],
+                    selected: page.borderStyle,
+                    onChanged: (v) =>
+                        cubit.setPageSetup(page.copyWith(borderStyle: v)),
+                  ),
+                  if (page.hasBorder) ...[
+                    const SizedBox(height: 12),
+                    SoftCard(
+                      padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          Row(
+                            children: [
+                              Text(
+                                'رنگ کادر',
+                                style: TextStyle(
+                                  fontFamily: 'Lalezar',
+                                  fontSize: 13,
+                                  fontWeight: FontWeight.w700,
+                                  color: p.text,
+                                ),
+                              ),
+                              const Spacer(),
+                              for (final hex in const [
+                                '064E3B',
+                                'C9A227',
+                                '1A1A1A',
+                                '666666',
+                                'B3261E',
+                                '1D4ED8',
+                              ]) ...[
+                                Semantics(
+                                  button: true,
+                                  selected: page.borderColorHex == hex,
+                                  label: 'رنگ کادر $hex',
+                                  child: GestureDetector(
+                                    onTap: () => cubit.setPageSetup(
+                                      page.copyWith(borderColorHex: hex),
+                                    ),
+                                    child: Container(
+                                      width: 30,
+                                      height: 30,
+                                      decoration: BoxDecoration(
+                                        shape: BoxShape.circle,
+                                        color: Color(
+                                          int.parse('FF$hex', radix: 16),
+                                        ),
+                                        border: Border.all(
+                                          color: page.borderColorHex == hex
+                                              ? AppColors.gold(p.isDark)
+                                              : p.border,
+                                          width: page.borderColorHex == hex
+                                              ? 2.4
+                                              : 1,
+                                        ),
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                                const SizedBox(width: 8),
+                              ],
+                            ],
+                          ),
+                          const SizedBox(height: 8),
+                          Row(
+                            children: [
+                              Expanded(
+                                child: SliderTheme(
+                                  data: SliderTheme.of(context).copyWith(
+                                    trackHeight: 10,
+                                    activeTrackColor: p.controlActive,
+                                    inactiveTrackColor: p.control,
+                                    thumbColor: p.card,
+                                    overlayColor: Colors.transparent,
+                                    thumbShape: const RoundSliderThumbShape(
+                                      enabledThumbRadius: 13,
+                                      elevation: 2,
+                                    ),
+                                  ),
+                                  child: Slider(
+                                    value: page.borderWidthPt,
+                                    min: 0.5,
+                                    max: 3,
+                                    divisions: 10,
+                                    onChanged: (v) => cubit.setPageSetup(
+                                      page.copyWith(borderWidthPt: v),
+                                    ),
+                                  ),
+                                ),
+                              ),
+                              const SizedBox(width: 10),
+                              Text(
+                                'ضخامت ${Fa.digits(page.borderWidthPt.toStringAsFixed(2).replaceAll(RegExp(r'0+$'), '').replaceAll(RegExp(r'\.$'), ''))} پوینت',
+                                style: TextStyle(
+                                  fontFamily: 'Lalezar',
+                                  fontSize: 12.5,
+                                  fontWeight: FontWeight.w700,
+                                  color: p.text,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
                   const SizedBox(height: 18),
                   const SoftLabel('سربرگ و پاصفحه'),
                   SoftCard(
@@ -1253,7 +1456,9 @@ class _DictationSheet extends StatelessWidget {
                             const SizedBox(width: 12),
                             Expanded(
                               child: Text(
-                                state.listening
+                                state.paused
+                                    ? 'ضبط مکث کرده است؛ متن تا اینجا نگه داشته شده. برای ادامه «ادامه ضبط» را بزنید.'
+                                    : state.listening
                                     ? 'در حال شنیدن… بگویید «نقطه»، «ویرگول»، «خط جدید» یا «پاراگراف جدید».'
                                     : 'صدا روی خود گوشی و بدون اینترنت به متن تبدیل می‌شود.',
                                 style: TextStyle(
@@ -1274,13 +1479,77 @@ class _DictationSheet extends StatelessWidget {
                               color: p.control.withValues(alpha: 0.6),
                               borderRadius: BorderRadius.circular(16),
                             ),
-                            child: Text(
-                              state.partialText,
-                              style: TextStyle(
-                                fontFamily: 'Lalezar',
-                                height: 1.8,
-                                color: p.text,
+                            child: _LiveDictationText(
+                              text: state.partialText,
+                              paused: state.paused,
+                              finalColor: p.text,
+                            ),
+                          ),
+                        ],
+                        if (state.recording) ...[
+                          const SizedBox(height: 10),
+                          Row(
+                            children: [
+                              HugeIcon(
+                                icon: HugeIcons.strokeRoundedTimer01,
+                                size: 18,
+                                color: state.paused
+                                    ? p.muted
+                                    : AppColors.danger,
                               ),
+                              const SizedBox(width: 6),
+                              Text(
+                                Fa.digits(state.elapsedLabel),
+                                style: TextStyle(
+                                  fontFamily: 'Lalezar',
+                                  fontSize: 15,
+                                  fontWeight: FontWeight.w700,
+                                  color: p.text,
+                                ),
+                              ),
+                              if (state.paused) ...[
+                                const SizedBox(width: 8),
+                                Text(
+                                  'مکث',
+                                  style: TextStyle(
+                                    fontFamily: 'Lalezar',
+                                    fontSize: 12,
+                                    color: p.muted,
+                                  ),
+                                ),
+                              ],
+                            ],
+                          ),
+                        ],
+                        if (!state.recording && state.finalText.isNotEmpty) ...[
+                          const SizedBox(height: 12),
+                          Container(
+                            padding: const EdgeInsets.all(12),
+                            decoration: BoxDecoration(
+                              color: p.control.withValues(alpha: 0.6),
+                              borderRadius: BorderRadius.circular(16),
+                            ),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.stretch,
+                              children: [
+                                Text(
+                                  'متن نهایی (در سند درج شد)',
+                                  style: TextStyle(
+                                    fontFamily: 'Lalezar',
+                                    fontSize: 11.5,
+                                    color: p.muted,
+                                  ),
+                                ),
+                                const SizedBox(height: 6),
+                                Text(
+                                  state.finalText,
+                                  style: TextStyle(
+                                    fontFamily: 'Lalezar',
+                                    height: 1.8,
+                                    color: p.text,
+                                  ),
+                                ),
+                              ],
                             ),
                           ),
                         ],
@@ -1318,6 +1587,79 @@ class _DictationSheet extends StatelessWidget {
                             ),
                           ),
                         ],
+                        const SizedBox(height: 12),
+                        Row(
+                          children: [
+                            HugeIcon(
+                              icon: state.modelDownloaded
+                                  ? HugeIcons.strokeRoundedCheckmarkCircle02
+                                  : HugeIcons.strokeRoundedDownload01,
+                              size: 18,
+                              color: state.modelDownloaded
+                                  ? AppColors.emerald
+                                  : p.muted,
+                            ),
+                            const SizedBox(width: 6),
+                            Expanded(
+                              child: Text(
+                                state.modelDownloaded
+                                    ? 'کتابخانه تایپ صوتی دانلود شده و آماده کار آفلاین است'
+                                          '${state.modelSizeBytes > 0 ? ' (${Fa.digits((state.modelSizeBytes / (1024 * 1024)).toStringAsFixed(0))} مگابایت)' : ''}.'
+                                    : 'کتابخانه تایپ صوتی هنوز دانلود نشده است.',
+                                style: TextStyle(
+                                  fontFamily: 'Lalezar',
+                                  fontSize: 12,
+                                  height: 1.7,
+                                  color: p.muted,
+                                ),
+                              ),
+                            ),
+                            if (state.modelDownloaded && !state.recording)
+                              TextButton.icon(
+                                onPressed: () async {
+                                  final ok = await showDialog<bool>(
+                                    context: context,
+                                    builder: (dialogContext) => AlertDialog(
+                                      title: const Text('حذف کتابخانه؟'),
+                                      content: const Text(
+                                        'مدل تایپ صوتی حذف و فضا آزاد می‌شود؛ '
+                                        'برای دیکته دوباره باید دانلود شود.',
+                                      ),
+                                      actions: [
+                                        TextButton(
+                                          onPressed: () => Navigator.pop(
+                                            dialogContext,
+                                            false,
+                                          ),
+                                          child: const Text('انصراف'),
+                                        ),
+                                        FilledButton(
+                                          onPressed: () => Navigator.pop(
+                                            dialogContext,
+                                            true,
+                                          ),
+                                          child: const Text('حذف'),
+                                        ),
+                                      ],
+                                    ),
+                                  );
+                                  if (ok == true) cubit.deleteModel();
+                                },
+                                icon: HugeIcon(
+                                  icon: HugeIcons.strokeRoundedDelete02,
+                                  size: 16,
+                                  color: AppColors.danger,
+                                ),
+                                label: const Text(
+                                  'حذف کتابخانه',
+                                  style: TextStyle(
+                                    fontFamily: 'Lalezar',
+                                    color: AppColors.danger,
+                                  ),
+                                ),
+                              ),
+                          ],
+                        ),
                       ],
                     ),
                   ),
@@ -1337,12 +1679,91 @@ class _DictationSheet extends StatelessWidget {
                   const SizedBox(height: 14),
                   DataWordTabSwitcher(
                     child: KeyedSubtree(
-                      key: ValueKey(state.listening),
+                      key: ValueKey(state.phase),
                       child: Column(
                         mainAxisSize: MainAxisSize.min,
                         crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [
-                          if (state.listening)
+                          if (state.recording) ...[
+                            Row(
+                              children: [
+                                Expanded(
+                                  child: OutlinedButton.icon(
+                                    style: OutlinedButton.styleFrom(
+                                      shape: RoundedRectangleBorder(
+                                        borderRadius: BorderRadius.circular(
+                                          999,
+                                        ),
+                                      ),
+                                      padding: const EdgeInsets.symmetric(
+                                        vertical: 14,
+                                      ),
+                                      side: BorderSide(color: p.border),
+                                      foregroundColor: p.text,
+                                    ),
+                                    onPressed: state.paused
+                                        ? cubit.resumeListening
+                                        : cubit.pauseListening,
+                                    icon: HugeIcon(
+                                      icon: state.paused
+                                          ? HugeIcons.strokeRoundedPlay
+                                          : HugeIcons.strokeRoundedPause,
+                                      color: p.text,
+                                    ),
+                                    label: Text(
+                                      state.paused ? 'ادامه ضبط' : 'مکث',
+                                    ),
+                                  ),
+                                ),
+                                const SizedBox(width: 10),
+                                Expanded(
+                                  child: OutlinedButton.icon(
+                                    style: OutlinedButton.styleFrom(
+                                      shape: RoundedRectangleBorder(
+                                        borderRadius: BorderRadius.circular(
+                                          999,
+                                        ),
+                                      ),
+                                      padding: const EdgeInsets.symmetric(
+                                        vertical: 14,
+                                      ),
+                                      side: const BorderSide(
+                                        color: AppColors.danger,
+                                      ),
+                                      foregroundColor: AppColors.danger,
+                                    ),
+                                    onPressed: cubit.cancelListening,
+                                    icon: const HugeIcon(
+                                      icon: HugeIcons.strokeRoundedCancelCircle,
+                                      color: AppColors.danger,
+                                    ),
+                                    label: const Text('لغو ضبط'),
+                                  ),
+                                ),
+                              ],
+                            ),
+                            const SizedBox(height: 10),
+                            OutlinedButton.icon(
+                              style: OutlinedButton.styleFrom(
+                                shape: RoundedRectangleBorder(
+                                  borderRadius: BorderRadius.circular(999),
+                                ),
+                                padding: const EdgeInsets.symmetric(
+                                  vertical: 14,
+                                ),
+                                side: BorderSide(color: p.border),
+                                foregroundColor: p.text,
+                              ),
+                              onPressed: cubit.restartListening,
+                              icon: HugeIcon(
+                                icon: HugeIcons.strokeRoundedRefresh,
+                                color: p.text,
+                              ),
+                              label: const Text(
+                                'ری‌استارت (پاک‌کردن همین بخش و شروع از نو)',
+                              ),
+                            ),
+                            const SizedBox(height: 10),
                             FilledButton.icon(
                               style: FilledButton.styleFrom(
                                 backgroundColor: AppColors.danger,
@@ -1361,9 +1782,9 @@ class _DictationSheet extends StatelessWidget {
                                 icon: HugeIcons.strokeRoundedStop,
                                 color: AppColors.onEmerald,
                               ),
-                              label: const Text('پایان و درج متن'),
-                            )
-                          else if (ready)
+                              label: const Text('استاپ و درج متن نهایی'),
+                            ),
+                          ] else if (ready)
                             FilledButton.icon(
                               style: FilledButton.styleFrom(
                                 shape: RoundedRectangleBorder(
@@ -1433,6 +1854,111 @@ class _DictationSheet extends StatelessWidget {
           },
         ),
       ),
+    );
+  }
+}
+
+/// Live dictation text: newest words strong blue, older words fade
+/// word-by-word to the final color («طیف آبی»). While paused the whole
+/// text takes a soft skeleton shimmer. Reduce Motion: plain final
+/// color, no shimmer. Only this small widget rebuilds per partial —
+/// the document itself is untouched until stop.
+class _LiveDictationText extends StatefulWidget {
+  const _LiveDictationText({
+    required this.text,
+    required this.paused,
+    required this.finalColor,
+  });
+
+  final String text;
+  final bool paused;
+  final Color finalColor;
+
+  @override
+  State<_LiveDictationText> createState() => _LiveDictationTextState();
+}
+
+class _LiveDictationTextState extends State<_LiveDictationText>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _shimmer = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 1400),
+  );
+
+  @override
+  void didUpdateWidget(_LiveDictationText old) {
+    super.didUpdateWidget(old);
+    _syncShimmer();
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _syncShimmer();
+  }
+
+  void _syncShimmer() {
+    final reduceMotion = MediaQuery.disableAnimationsOf(context);
+    if (widget.paused && !reduceMotion) {
+      if (!_shimmer.isAnimating) _shimmer.repeat();
+    } else {
+      _shimmer.stop();
+    }
+  }
+
+  @override
+  void dispose() {
+    _shimmer.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final reduceMotion = MediaQuery.disableAnimationsOf(context);
+    final words = LiveTextAging.ageWords(widget.text);
+    final rich = RichText(
+      textAlign: TextAlign.justify,
+      textDirection: TextDirection.rtl,
+      text: TextSpan(
+        style: const TextStyle(fontFamily: 'Lalezar', height: 1.8),
+        children: [
+          for (final (index, w) in words.indexed)
+            TextSpan(
+              text: index == words.length - 1 ? w.word : '${w.word} ',
+              style: TextStyle(
+                color: reduceMotion
+                    ? widget.finalColor
+                    : LiveTextAging.colorFor(w.age, widget.finalColor),
+                fontWeight: !reduceMotion && w.age == 0
+                    ? FontWeight.w700
+                    : FontWeight.w400,
+              ),
+            ),
+        ],
+      ),
+    );
+    if (!widget.paused || reduceMotion) return rich;
+    // Paused: skeleton shimmer over the whole live text.
+    return AnimatedBuilder(
+      animation: _shimmer,
+      builder: (context, child) {
+        final t = _shimmer.value;
+        return ShaderMask(
+          shaderCallback: (bounds) => LinearGradient(
+            begin: Alignment(-1 + 2 * t, 0),
+            end: Alignment(1 + 2 * t, 0),
+            colors: [
+              widget.finalColor.withValues(alpha: 0.35),
+              widget.finalColor.withValues(alpha: 0.75),
+              widget.finalColor.withValues(alpha: 0.35),
+            ],
+            stops: const [0.35, 0.5, 0.65],
+          ).createShader(bounds),
+          blendMode: BlendMode.srcIn,
+          child: child,
+        );
+      },
+      child: rich,
     );
   }
 }

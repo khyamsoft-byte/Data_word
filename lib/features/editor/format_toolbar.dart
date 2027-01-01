@@ -1,8 +1,14 @@
+import 'dart:typed_data';
+
+import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_quill/flutter_quill.dart';
 import 'package:hugeicons/hugeicons.dart';
 
 import '../../core/persian.dart';
+import '../fonts/custom_fonts.dart';
+import '../fonts/custom_fonts_cubit.dart';
 import 'soft_ui.dart';
 
 const _fontSizes = [11, 12, 13, 14, 16, 18, 20, 24, 28];
@@ -228,6 +234,54 @@ class FormatPanel extends StatelessWidget {
     _set(Attribute.bold, weight == 2 ? true : null);
   }
 
+  /// A user-added font («افزودن فونت») currently applied, if any.
+  String? get _customFont {
+    final family = _style[Attribute.font.key]?.value as String?;
+    if (family == null || family == 'Lalezar' || family == 'Vazirmatn-Medium') {
+      return null;
+    }
+    return family;
+  }
+
+  void _setCustomFont(String name) => _set(Attribute.font, name);
+
+  Future<void> _addFont(BuildContext context) async {
+    final cubit = context.read<CustomFontsCubit>();
+    final messenger = ScaffoldMessenger.of(context);
+    final files = await FilePicker.pickFiles(
+      type: FileType.custom,
+      allowedExtensions: ['ttf', 'otf'],
+    );
+    if (files.isEmpty) return;
+    final file = files.first;
+    final Uint8List bytes;
+    try {
+      bytes = await file.readAsBytes();
+    } catch (_) {
+      messenger.showSnackBar(
+        const SnackBar(
+          content: Text('فایل فونت خوانده نشد؛ دوباره تلاش کنید.'),
+        ),
+      );
+      return;
+    }
+    try {
+      final name = await cubit.addFont(fileName: file.name, bytes: bytes);
+      _setCustomFont(name);
+      messenger.showSnackBar(
+        SnackBar(content: Text('فونت «$name» اضافه و اعمال شد.')),
+      );
+    } on CustomFontException catch (e) {
+      messenger.showSnackBar(SnackBar(content: Text(e.message)));
+    } catch (_) {
+      messenger.showSnackBar(
+        const SnackBar(
+          content: Text('افزودن فونت ناموفق بود؛ دوباره تلاش کنید.'),
+        ),
+      );
+    }
+  }
+
   String get _previewText {
     final sel = controller.selection;
     if (sel.isValid && !sel.isCollapsed) {
@@ -276,7 +330,9 @@ class FormatPanel extends StatelessWidget {
                       _ => TextAlign.right,
                     },
                     style: TextStyle(
-                      fontFamily: _weight == 1 ? 'Vazirmatn-Medium' : 'Lalezar',
+                      fontFamily:
+                          _customFont ??
+                          (_weight == 1 ? 'Vazirmatn-Medium' : 'Lalezar'),
                       fontSize: _fontSize.clamp(12, 26),
                       height: _lineHeight,
                       fontWeight: _weight == 2
@@ -319,7 +375,7 @@ class FormatPanel extends StatelessWidget {
                 ]) ...[
                   Expanded(
                     child: SelectableCard(
-                      selected: _weight == weight,
+                      selected: _customFont == null && _weight == weight,
                       onTap: () => _setWeight(weight),
                       child: Column(
                         children: [
@@ -358,6 +414,52 @@ class FormatPanel extends StatelessWidget {
                 fontFamily: 'Lalezar',
                 fontSize: 11.5,
                 color: p.muted,
+              ),
+            ),
+            const SizedBox(height: 12),
+            BlocBuilder<CustomFontsCubit, CustomFontsState>(
+              builder: (context, fontsState) => Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  for (final font in fontsState.fonts) ...[
+                    _CustomFontRow(
+                      font: font,
+                      selected: _customFont == font.name,
+                      onTap: () => _setCustomFont(font.name),
+                      onDelete: () async {
+                        await context.read<CustomFontsCubit>().removeFont(
+                          font.name,
+                        );
+                        if (_customFont == font.name) _setWeight(0);
+                      },
+                    ),
+                    const SizedBox(height: 8),
+                  ],
+                  OutlinedButton.icon(
+                    onPressed: () => _addFont(context),
+                    icon: const HugeIcon(
+                      icon: HugeIcons.strokeRoundedAdd01,
+                      size: 18,
+                    ),
+                    label: const Text(
+                      'افزودن فونت',
+                      style: TextStyle(
+                        fontFamily: 'Lalezar',
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 4),
+                  Text(
+                    'فایل TTF یا OTF از گوشی انتخاب کنید؛ فونت در اپ ذخیره '
+                    'می‌شود و در خروجی Word و PDF هم می‌آید.',
+                    style: TextStyle(
+                      fontFamily: 'Lalezar',
+                      fontSize: 11.5,
+                      color: p.muted,
+                    ),
+                  ),
+                ],
               ),
             ),
             const SizedBox(height: 18),
@@ -706,6 +808,99 @@ class _ColorDots extends StatelessWidget {
             onTap: () => onPicked(hex),
           ),
       ],
+    );
+  }
+}
+
+/// One user-added font in the font panel: tap applies it to the
+/// selection/document, the trash button deletes it from storage.
+class _CustomFontRow extends StatelessWidget {
+  const _CustomFontRow({
+    required this.font,
+    required this.selected,
+    required this.onTap,
+    required this.onDelete,
+  });
+
+  final CustomFont font;
+  final bool selected;
+  final VoidCallback onTap;
+  final VoidCallback onDelete;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = SoftPalette.of(context);
+    return Material(
+      color: selected ? p.controlActive : p.control,
+      borderRadius: BorderRadius.circular(16),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(16),
+        onTap: onTap,
+        child: Container(
+          padding: const EdgeInsets.fromLTRB(8, 8, 14, 8),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(16),
+            border: Border.all(
+              color: selected ? p.accent : Colors.transparent,
+              width: 1.4,
+            ),
+          ),
+          child: Row(
+            children: [
+              Text(
+                'آا',
+                style: TextStyle(
+                  fontFamily: font.name,
+                  fontSize: 20,
+                  color: p.text,
+                ),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      font.name,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontFamily: font.name,
+                        fontSize: 14,
+                        fontWeight: FontWeight.w700,
+                        color: p.text,
+                      ),
+                    ),
+                    Text(
+                      'فونت اضافه‌شده شما',
+                      style: TextStyle(
+                        fontFamily: 'Lalezar',
+                        fontSize: 11,
+                        color: p.muted,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              if (selected)
+                HugeIcon(
+                  icon: HugeIcons.strokeRoundedTick02,
+                  size: 18,
+                  color: p.accent,
+                ),
+              IconButton(
+                tooltip: 'حذف فونت',
+                onPressed: onDelete,
+                icon: HugeIcon(
+                  icon: HugeIcons.strokeRoundedDelete02,
+                  size: 18,
+                  color: p.muted,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
     );
   }
 }

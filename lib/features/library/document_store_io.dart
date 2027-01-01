@@ -5,6 +5,7 @@ import 'package:flutter/foundation.dart';
 import 'package:path_provider/path_provider.dart';
 
 import '../../core/document_model.dart';
+import '../fonts/custom_fonts.dart';
 
 /// Local document storage: one JSON file per document in the app documents
 /// directory. On web (no documents directory) it falls back to memory so the
@@ -15,6 +16,7 @@ class DocumentStore {
   final Directory? _dir;
   final Map<String, WordDocumentModel> _memory = {};
   final Map<String, DocumentFolder> _memoryFolders = {};
+  final Map<String, CustomFont> _memoryFonts = {};
 
   static Future<DocumentStore> open() async {
     if (kIsWeb) return DocumentStore._(null);
@@ -144,5 +146,77 @@ class DocumentStore {
     current.addAll(values);
     await File('${_dir.path}/../settings.json')
         .writeAsString(jsonEncode(current), flush: true);
+  }
+
+  // ---- User-added fonts (raw files beside the documents) --------------
+
+  Directory get _fontsDir => Directory('${_dir!.path}/../fonts');
+  File get _fontIndexFile => File('${_fontsDir.path}/index.json');
+
+  String _fontFileName(String name) =>
+      '${name.replaceAll(RegExp(r'[^\w\- ]', unicode: true), '_')}.font';
+
+  Future<List<Map<String, String>>> _readFontIndex() async {
+    if (!await _fontIndexFile.exists()) return [];
+    try {
+      final raw = jsonDecode(await _fontIndexFile.readAsString()) as List;
+      return raw.map((e) => Map<String, String>.from(e as Map)).toList();
+    } catch (_) {
+      return [];
+    }
+  }
+
+  Future<void> _writeFontIndex(List<Map<String, String>> index) async {
+    if (!await _fontsDir.exists()) {
+      await _fontsDir.create(recursive: true);
+    }
+    await _fontIndexFile.writeAsString(jsonEncode(index), flush: true);
+  }
+
+  Future<List<CustomFont>> listCustomFonts() async {
+    if (_dir == null) return _memoryFonts.values.toList();
+    final fonts = <CustomFont>[];
+    for (final entry in await _readFontIndex()) {
+      final name = entry['name'];
+      final file = entry['file'];
+      if (name == null || file == null) continue;
+      final f = File('${_fontsDir.path}/$file');
+      if (!await f.exists()) continue;
+      try {
+        fonts.add(CustomFont(name: name, bytes: await f.readAsBytes()));
+      } catch (_) {
+        // Skip a corrupt font file instead of failing the whole list.
+      }
+    }
+    return fonts;
+  }
+
+  Future<void> saveCustomFont(CustomFont font) async {
+    if (_dir == null) {
+      _memoryFonts[font.name] = font;
+      return;
+    }
+    if (!await _fontsDir.exists()) {
+      await _fontsDir.create(recursive: true);
+    }
+    final fileName = _fontFileName(font.name);
+    await File('${_fontsDir.path}/$fileName')
+        .writeAsBytes(font.bytes, flush: true);
+    final index = await _readFontIndex()
+      ..removeWhere((e) => e['name'] == font.name)
+      ..add({'name': font.name, 'file': fileName});
+    await _writeFontIndex(index);
+  }
+
+  Future<void> deleteCustomFont(String name) async {
+    _memoryFonts.remove(name);
+    if (_dir == null) return;
+    final index = await _readFontIndex();
+    for (final entry in index.where((e) => e['name'] == name)) {
+      final f = File('${_fontsDir.path}/${entry['file']}');
+      if (await f.exists()) await f.delete();
+    }
+    index.removeWhere((e) => e['name'] == name);
+    await _writeFontIndex(index);
   }
 }

@@ -79,6 +79,30 @@ class ModelManager {
     }
   }
 
+  /// Total bytes of the cached model+VAD on disk (0 when not downloaded).
+  Future<int> downloadedBytes() async {
+    try {
+      final dir = await _modelDir();
+      var total = 0;
+      for (final name in [modelFileName, vadFileName]) {
+        final f = File('${dir.path}/$name');
+        if (await f.exists()) total += await f.length();
+      }
+      return total;
+    } catch (_) {
+      return 0;
+    }
+  }
+
+  /// Deletes the cached model+VAD to free space («حذف کتابخانه»).
+  Future<void> deleteModel() async {
+    final dir = await _modelDir();
+    for (final name in [modelFileName, vadFileName]) {
+      final f = File('${dir.path}/$name');
+      if (await f.exists()) await f.delete();
+    }
+  }
+
   Future<String> _downloadOne({
     required String url,
     required String sha256Hex,
