@@ -15,6 +15,7 @@ import '../library/library_cubit.dart';
 import '../settings/settings_cubit.dart';
 import '../templates/document_templates.dart';
 import 'glass_folders.dart';
+import 'recent_list.dart';
 import 'recent_docs.dart';
 
 /// Home / dashboard. Minimal professional direction: compact header with
@@ -32,6 +33,9 @@ class _HomePageState extends State<HomePage> {
   RecentFilter _filter = RecentFilter.all;
   RecentSort _sort = RecentSort.newest;
   String _query = '';
+
+  /// Document whose swipe actions are open (only one at a time).
+  String? _openRowId;
   final _searchController = TextEditingController();
   final _animatedIds = <String>{};
 
@@ -131,94 +135,123 @@ class _HomePageState extends State<HomePage> {
         bottom: false,
         child: Stack(
           children: [
-            CustomScrollView(
-              slivers: [
-                SliverToBoxAdapter(child: _header(context, isDark)),
-                SliverToBoxAdapter(
-                  child: Padding(
-                    padding: const EdgeInsets.fromLTRB(16, 4, 16, 0),
-                    child: Text(
-                      'سلام، امروز چه چیزی دیکته می‌کنید؟',
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: theme.textTheme.bodyMedium?.copyWith(
-                        color: theme.colorScheme.onSurfaceVariant,
+            NotificationListener<ScrollNotification>(
+              onNotification: (notification) {
+                if (notification is ScrollUpdateNotification &&
+                    notification.dragDetails != null &&
+                    _openRowId != null) {
+                  setState(() => _openRowId = null);
+                }
+                return false;
+              },
+              child: CustomScrollView(
+                slivers: [
+                  SliverToBoxAdapter(child: _header(context, isDark)),
+                  SliverToBoxAdapter(
+                    child: Padding(
+                      padding: const EdgeInsets.fromLTRB(16, 4, 16, 0),
+                      child: Text(
+                        'سلام، امروز چه چیزی دیکته می‌کنید؟',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: theme.textTheme.bodyMedium?.copyWith(
+                          color: theme.colorScheme.onSurfaceVariant,
+                        ),
                       ),
                     ),
                   ),
-                ),
-                SliverToBoxAdapter(
-                  child: Padding(
-                    padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
-                    child: _VoiceHero(onStart: () => _voiceDocument(context)),
+                  SliverToBoxAdapter(
+                    child: Padding(
+                      padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
+                      child: _VoiceHero(onStart: () => _voiceDocument(context)),
+                    ),
                   ),
-                ),
-                // Continue-last-document (only when a real document exists).
-                BlocBuilder<LibraryCubit, LibraryState>(
-                  builder: (context, state) {
-                    final latest = state.status == LibraryStatus.ready
-                        ? latestDoc(state.documents)
-                        : null;
-                    if (latest == null) {
-                      return const SliverToBoxAdapter(
-                        child: SizedBox(height: 0),
+                  // Continue-last-document (only when a real document exists).
+                  BlocBuilder<LibraryCubit, LibraryState>(
+                    builder: (context, state) {
+                      final latest = state.status == LibraryStatus.ready
+                          ? latestDoc(state.documents)
+                          : null;
+                      if (latest == null) {
+                        return const SliverToBoxAdapter(
+                          child: SizedBox(height: 0),
+                        );
+                      }
+                      return SliverToBoxAdapter(
+                        child: Padding(
+                          padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
+                          child: _ContinueCard(
+                            doc: latest,
+                            onTap: () => _openEditor(context, latest),
+                          ),
+                        ),
                       );
-                    }
-                    return SliverToBoxAdapter(
-                      child: Padding(
-                        padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
-                        child: _ContinueCard(
-                          doc: latest,
-                          onTap: () => _openEditor(context, latest),
-                        ),
+                    },
+                  ),
+                  SliverToBoxAdapter(
+                    child: Padding(
+                      padding: const EdgeInsets.fromLTRB(16, 20, 16, 8),
+                      child: _sectionTitle(context, 'قالب‌های سریع'),
+                    ),
+                  ),
+                  SliverToBoxAdapter(child: _templatesRow(context)),
+                  SliverToBoxAdapter(
+                    child: FoldersSection(
+                      onOpenDoc: (doc) => _openEditor(context, doc),
+                      onNewInFolder: (folder) => _newInFolder(context, folder),
+                    ),
+                  ),
+                  SliverToBoxAdapter(
+                    child: Padding(
+                      padding: const EdgeInsets.fromLTRB(16, 20, 16, 8),
+                      child: Row(
+                        children: [
+                          Expanded(child: _sectionTitle(context, 'اسناد اخیر')),
+                          _SortButton(
+                            sort: _sort,
+                            onChanged: (v) => setState(() => _sort = v),
+                          ),
+                        ],
                       ),
-                    );
-                  },
-                ),
-                SliverToBoxAdapter(
-                  child: Padding(
-                    padding: const EdgeInsets.fromLTRB(16, 20, 16, 8),
-                    child: _sectionTitle(context, 'قالب‌های سریع'),
-                  ),
-                ),
-                SliverToBoxAdapter(child: _templatesRow(context)),
-                SliverToBoxAdapter(
-                  child: FoldersSection(
-                    onOpenDoc: (doc) => _openEditor(context, doc),
-                    onNewInFolder: (folder) => _newInFolder(context, folder),
-                  ),
-                ),
-                SliverToBoxAdapter(
-                  child: Padding(
-                    padding: const EdgeInsets.fromLTRB(16, 20, 16, 8),
-                    child: Row(
-                      children: [
-                        Expanded(child: _sectionTitle(context, 'اسناد اخیر')),
-                        _SortButton(
-                          sort: _sort,
-                          onChanged: (v) => setState(() => _sort = v),
-                        ),
-                      ],
                     ),
                   ),
-                ),
-                SliverToBoxAdapter(
-                  child: Padding(
-                    padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
-                    child: _SearchField(
-                      controller: _searchController,
-                      query: _query,
-                      onChanged: (v) => setState(() => _query = v),
-                      onClear: _clearSearch,
+                  SliverToBoxAdapter(
+                    child: Padding(
+                      padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
+                      child: _SearchField(
+                        controller: _searchController,
+                        query: _query,
+                        onChanged: (v) => setState(() => _query = v),
+                        onClear: _clearSearch,
+                      ),
                     ),
                   ),
-                ),
-                BlocBuilder<LibraryCubit, LibraryState>(
-                  builder: (context, state) => _recentsSliver(context, state),
-                ),
-                // Clearance so content never hides under the floating bar.
-                const SliverToBoxAdapter(child: SizedBox(height: 116)),
-              ],
+                  BlocBuilder<LibraryCubit, LibraryState>(
+                    builder: (context, state) => _recentsSliver(context, state),
+                  ),
+                  // Clearance so content never hides under the floating bar.
+                  const SliverToBoxAdapter(child: SizedBox(height: 116)),
+                ],
+              ),
+            ),
+            // «در حال حذف کردن فایل…» bar, above the floating navbar.
+            BlocBuilder<LibraryCubit, LibraryState>(
+              buildWhen: (a, b) => a.pendingDelete != b.pendingDelete,
+              builder: (context, state) {
+                final pending = state.pendingDelete;
+                if (pending == null) return const SizedBox.shrink();
+                return Positioned(
+                  left: 16,
+                  right: 16,
+                  bottom: 92 + MediaQuery.paddingOf(context).bottom,
+                  child: PendingDeleteBar(
+                    key: ValueKey(pending.document.id),
+                    title: pending.document.title,
+                    grace: context.read<LibraryCubit>().deleteGrace,
+                    onUndo: () => context.read<LibraryCubit>().undoDelete(),
+                  ),
+                );
+              },
             ),
             Positioned(
               left: 16,
@@ -372,8 +405,10 @@ class _HomePageState extends State<HomePage> {
           child: Column(
             children: [
               _SkeletonCard(),
-              SizedBox(height: 12),
-              _SkeletonCard(dark: true),
+              SizedBox(height: 10),
+              _SkeletonCard(),
+              SizedBox(height: 10),
+              _SkeletonCard(),
             ],
           ),
         ),
@@ -495,18 +530,35 @@ class _HomePageState extends State<HomePage> {
               final doc = visible[i];
               final animate = _animatedIds.add(doc.id);
               return Padding(
-                padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
+                padding: const EdgeInsets.fromLTRB(16, 0, 16, 10),
                 child: _StaggerIn(
                   index: i,
                   animate: animate,
-                  child: _RecentCard(
+                  child: RecentDocRow(
+                    key: ValueKey(doc.id),
                     doc: doc,
-                    dark: i.isOdd,
                     folderName: state.folderName(doc.folderId),
-                    onTap: () => _openEditor(context, doc),
+                    open: _openRowId == doc.id,
+                    onOpenChanged: (open) =>
+                        setState(() => _openRowId = open ? doc.id : null),
+                    onTap: () {
+                      if (_openRowId != null) {
+                        setState(() => _openRowId = null);
+                      } else {
+                        _openEditor(context, doc);
+                      }
+                    },
+                    onEdit: () => _openEditor(context, doc),
+                    onPreview: () => showDocPreviewSheet(
+                      context,
+                      doc: doc,
+                      folderName: state.folderName(doc.folderId),
+                      onEdit: () => _openEditor(context, doc),
+                    ),
                     onRename: () => _rename(context, doc),
                     onMove: () => showMoveToFolderSheet(context, doc: doc),
-                    onDelete: () => context.read<LibraryCubit>().delete(doc.id),
+                    onDelete: () =>
+                        context.read<LibraryCubit>().requestDelete(doc),
                   ),
                 ),
               );
@@ -1431,379 +1483,17 @@ class _StaggerInState extends State<_StaggerIn>
 }
 
 /// Soft press feedback (tiny scale) around a tappable card.
-class _PressScale extends StatefulWidget {
-  const _PressScale({required this.child});
-
-  final Widget child;
-
-  @override
-  State<_PressScale> createState() => _PressScaleState();
-}
-
-class _PressScaleState extends State<_PressScale> {
-  bool _down = false;
-
-  @override
-  Widget build(BuildContext context) {
-    return Listener(
-      onPointerDown: (_) => setState(() => _down = true),
-      onPointerUp: (_) => setState(() => _down = false),
-      onPointerCancel: (_) => setState(() => _down = false),
-      child: AnimatedScale(
-        scale: _down ? 0.985 : 1,
-        duration: const Duration(milliseconds: 120),
-        curve: Curves.easeOut,
-        child: widget.child,
-      ),
-    );
-  }
-}
-
-/// Recent-document card in Amir's second reference style, compacted:
-/// alternating light gray / very dark emerald, curved notch strip with a
-/// status pill (real edit date), big first-letter circle, bold title
-/// (max two lines), one metadata line. No fake progress.
-class _RecentCard extends StatelessWidget {
-  const _RecentCard({
-    required this.doc,
-    required this.dark,
-    required this.folderName,
-    required this.onTap,
-    required this.onRename,
-    required this.onMove,
-    required this.onDelete,
-  });
-
-  final WordDocumentModel doc;
-  final bool dark;
-  final String? folderName;
-  final VoidCallback onTap;
-  final VoidCallback onRename;
-  final VoidCallback onMove;
-  final VoidCallback onDelete;
-
-  String get _statusLabel {
-    final now = DateTime.now();
-    final d = doc.updatedAt;
-    if (d.year == now.year && d.month == now.month && d.day == now.day) {
-      return 'امروز';
-    }
-    final yesterday = now.subtract(const Duration(days: 1));
-    if (d.year == yesterday.year &&
-        d.month == yesterday.month &&
-        d.day == yesterday.day) {
-      return 'دیروز';
-    }
-    final (jy, jm, jd) = Fa.jalali(d);
-    const months = [
-      'فروردین',
-      'اردیبهشت',
-      'خرداد',
-      'تیر',
-      'مرداد',
-      'شهریور',
-      'مهر',
-      'آبان',
-      'آذر',
-      'دی',
-      'بهمن',
-      'اسفند',
-    ];
-    return '${Fa.digits(jd)} ${months[jm - 1]} ${Fa.digits(jy)}';
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final isDarkTheme = Theme.of(context).brightness == Brightness.dark;
-    final cardColor = dark
-        ? const Color(0xFF0D261D)
-        : (isDarkTheme ? const Color(0xFF2A3B34) : const Color(0xFFE7E7E3));
-    final stripColor = dark
-        ? const Color(0xFFF1EDE0)
-        : (isDarkTheme ? const Color(0xFF162E25) : const Color(0xFFF8F7F2));
-    final textColor = (dark || isDarkTheme)
-        ? AppColors.onEmerald
-        : const Color(0xFF22251F);
-    // Darkened for contrast on the light gray card.
-    final mutedColor = dark
-        ? const Color(0xFFB7C9BE)
-        : (isDarkTheme ? const Color(0xFFAEC4B6) : const Color(0xFF5B5E55));
-    final stripTextColor = dark ? const Color(0xFF43463D) : mutedColor;
-    final pillBorder = dark
-        ? AppColors.onEmerald.withValues(alpha: 0.55)
-        : mutedColor.withValues(alpha: 0.55);
-    final firstLetter = doc.title.trim().isEmpty
-        ? 'س'
-        : doc.title.trim().characters.first;
-    final meta = [
-      '${Fa.digits(doc.wordCount)} واژه',
-      'صفحه ${doc.page.size.label}',
-      if (folderName != null) 'پوشه $folderName',
-      if (doc.sourceFileName != null) 'از ${doc.sourceFileName}',
-    ].join('  •  ');
-
-    return _PressScale(
-      child: Material(
-        color: cardColor,
-        borderRadius: BorderRadius.circular(24),
-        child: InkWell(
-          borderRadius: BorderRadius.circular(24),
-          onTap: onTap,
-          child: ClipRRect(
-            borderRadius: BorderRadius.circular(24),
-            child: Stack(
-              children: [
-                Positioned.fill(
-                  child: CustomPaint(
-                    painter: _NotchStripPainter(color: stripColor),
-                  ),
-                ),
-                Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    SizedBox(
-                      height: 48,
-                      child: Stack(
-                        children: [
-                          Positioned(
-                            right: 14,
-                            top: 10,
-                            child: Row(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                Container(
-                                  padding: const EdgeInsets.symmetric(
-                                    horizontal: 10,
-                                    vertical: 4,
-                                  ),
-                                  decoration: BoxDecoration(
-                                    borderRadius: BorderRadius.circular(999),
-                                    border: Border.all(color: pillBorder),
-                                  ),
-                                  child: Row(
-                                    mainAxisSize: MainAxisSize.min,
-                                    children: [
-                                      HugeIcon(
-                                        icon: HugeIcons.strokeRoundedClock01,
-                                        size: 13,
-                                        color: textColor,
-                                      ),
-                                      const SizedBox(width: 4),
-                                      Text(
-                                        _statusLabel,
-                                        style: TextStyle(
-                                          fontFamily: 'Lalezar',
-                                          fontSize: 11.5,
-                                          fontWeight: FontWeight.w600,
-                                          color: textColor,
-                                        ),
-                                      ),
-                                    ],
-                                  ),
-                                ),
-                                const SizedBox(width: 8),
-                                Container(
-                                  width: 26,
-                                  height: 26,
-                                  decoration: BoxDecoration(
-                                    color: dark
-                                        ? AppColors.onEmerald
-                                        : const Color(0xFF22251F),
-                                    shape: BoxShape.circle,
-                                  ),
-                                  child: Center(
-                                    child: HugeIcon(
-                                      icon: HugeIcons.strokeRoundedDoc01,
-                                      size: 13,
-                                      color: dark
-                                          ? AppColors.emerald
-                                          : AppColors.onEmerald,
-                                    ),
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                          Positioned(
-                            left: 16,
-                            top: 6,
-                            child: Text(
-                              'آخرین ویرایش • ${Fa.dateTimeLabel(doc.updatedAt)}',
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: TextStyle(
-                                fontFamily: 'Lalezar',
-                                fontSize: 10.5,
-                                color: stripTextColor,
-                              ),
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                    Padding(
-                      padding: const EdgeInsets.fromLTRB(16, 2, 16, 14),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: [
-                          Row(
-                            children: [
-                              Container(
-                                width: 52,
-                                height: 52,
-                                decoration: BoxDecoration(
-                                  color: dark
-                                      ? AppColors.onEmerald
-                                      : Colors.white,
-                                  shape: BoxShape.circle,
-                                  boxShadow: [
-                                    BoxShadow(
-                                      color: Colors.black.withValues(
-                                        alpha: 0.06,
-                                      ),
-                                      blurRadius: 10,
-                                      offset: const Offset(0, 3),
-                                    ),
-                                  ],
-                                ),
-                                child: Center(
-                                  child: Text(
-                                    firstLetter,
-                                    style: const TextStyle(
-                                      fontFamily: 'Lalezar',
-                                      fontSize: 22,
-                                      fontWeight: FontWeight.w800,
-                                      color: AppColors.emerald,
-                                    ),
-                                  ),
-                                ),
-                              ),
-                              const SizedBox(width: 12),
-                              Expanded(
-                                child: Text(
-                                  doc.title,
-                                  maxLines: 2,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: TextStyle(
-                                    fontFamily: 'Lalezar',
-                                    fontSize: 16,
-                                    fontWeight: FontWeight.w800,
-                                    height: 1.5,
-                                    color: textColor,
-                                  ),
-                                ),
-                              ),
-                              Semantics(
-                                button: true,
-                                label: 'گزینه‌های سند ${doc.title}',
-                                child: PopupMenuButton<String>(
-                                  tooltip: 'گزینه‌های سند',
-                                  padding: EdgeInsets.zero,
-                                  constraints: const BoxConstraints(
-                                    minWidth: 48,
-                                    minHeight: 48,
-                                  ),
-                                  icon: HugeIcon(
-                                    icon: HugeIcons.strokeRoundedMoreHorizontal,
-                                    color: mutedColor,
-                                  ),
-                                  onSelected: (value) {
-                                    if (value == 'delete') onDelete();
-                                    if (value == 'rename') onRename();
-                                    if (value == 'move') onMove();
-                                  },
-                                  itemBuilder: (_) => const [
-                                    PopupMenuItem(
-                                      value: 'rename',
-                                      child: Text('تغییر نام'),
-                                    ),
-                                    PopupMenuItem(
-                                      value: 'move',
-                                      child: Text('انتقال به پوشه'),
-                                    ),
-                                    PopupMenuItem(
-                                      value: 'delete',
-                                      child: Text('حذف سند'),
-                                    ),
-                                  ],
-                                ),
-                              ),
-                            ],
-                          ),
-                          const SizedBox(height: 12),
-                          Container(
-                            height: 1.6,
-                            decoration: BoxDecoration(
-                              color: mutedColor.withValues(alpha: 0.35),
-                              borderRadius: BorderRadius.circular(999),
-                            ),
-                          ),
-                          const SizedBox(height: 8),
-                          Text(
-                            meta,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: TextStyle(
-                              fontFamily: 'Lalezar',
-                              fontSize: 12,
-                              color: mutedColor,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ],
-                ),
-              ],
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-/// Curved notch strip: status tab (right, RTL) drops lower, left strip
-/// sits higher, joined by a smooth curve — mirroring Amir's reference.
-class _NotchStripPainter extends CustomPainter {
-  const _NotchStripPainter({required this.color});
-
-  final Color color;
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final paint = Paint()..color = color;
-    final w = size.width;
-    final path = Path()
-      ..moveTo(0, 0)
-      ..lineTo(w, 0)
-      ..lineTo(w, 48)
-      ..lineTo(w * 0.54, 48)
-      ..quadraticBezierTo(w * 0.44, 48, w * 0.40, 28)
-      ..lineTo(0, 28)
-      ..close();
-    canvas.drawPath(path, paint);
-  }
-
-  @override
-  bool shouldRepaint(_NotchStripPainter old) => old.color != color;
-}
-
 /// Soft skeleton placeholder while the library loads (static, no blur).
 class _SkeletonCard extends StatelessWidget {
-  const _SkeletonCard({this.dark = false});
-
-  final bool dark;
+  const _SkeletonCard();
 
   @override
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    final card = dark
-        ? const Color(0xFF0D261D)
-        : (isDark ? const Color(0xFF2A3B34) : const Color(0xFFE7E7E3));
-    final bar = (dark || isDark)
-        ? Colors.white.withValues(alpha: 0.14)
-        : Colors.black.withValues(alpha: 0.08);
+    final card = isDark ? const Color(0xFF172E25) : Colors.white;
+    final bar = isDark
+        ? Colors.white.withValues(alpha: 0.12)
+        : Colors.black.withValues(alpha: 0.07);
     Widget line(double width, double height) => Container(
       width: width,
       height: height,
@@ -1813,36 +1503,24 @@ class _SkeletonCard extends StatelessWidget {
       ),
     );
     return Container(
-      height: 132,
-      padding: const EdgeInsets.all(16),
+      height: RecentDocRow.rowHeight,
+      padding: const EdgeInsets.symmetric(horizontal: 14),
       decoration: BoxDecoration(
         color: card,
-        borderRadius: BorderRadius.circular(24),
+        borderRadius: BorderRadius.circular(20),
       ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
+      child: Row(
         children: [
-          line(96, 22),
-          const SizedBox(height: 16),
-          Row(
-            children: [
-              Container(
-                width: 52,
-                height: 52,
-                decoration: BoxDecoration(color: bar, shape: BoxShape.circle),
-              ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    line(180, 16),
-                    const SizedBox(height: 8),
-                    line(120, 12),
-                  ],
-                ),
-              ),
-            ],
+          Container(
+            width: 48,
+            height: 48,
+            decoration: BoxDecoration(color: bar, shape: BoxShape.circle),
+          ),
+          const SizedBox(width: 12),
+          Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [line(170, 15), const SizedBox(height: 8), line(220, 11)],
           ),
         ],
       ),
