@@ -35,9 +35,8 @@ ThemeData buildAppTheme(Brightness brightness) {
     brightness: brightness,
     colorScheme: scheme,
     fontFamily: 'Lalezar',
-    scaffoldBackgroundColor: isDark
-        ? AppColors.darkBackground
-        : AppColors.cream,
+    // AppBackground (cream/gold grid) paints behind every screen.
+    scaffoldBackgroundColor: Colors.transparent,
     cardTheme: CardThemeData(
       color: isDark ? AppColors.darkSurface : Colors.white,
       elevation: 0,

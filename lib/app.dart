@@ -3,6 +3,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_quill/flutter_quill.dart';
 
+import 'core/app_background.dart';
 import 'core/app_theme.dart';
 import 'features/home/home_page.dart';
 import 'features/library/document_store.dart';
@@ -36,6 +37,8 @@ class DataWordApp extends StatelessWidget {
             GlobalCupertinoLocalizations.delegate,
             FlutterQuillLocalizations.delegate,
           ],
+          builder: (context, child) =>
+              AppBackground(child: child ?? const SizedBox.shrink()),
           home: const HomePage(),
         ),
       ),
