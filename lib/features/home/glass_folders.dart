@@ -790,12 +790,17 @@ class _GlassFolderCardState extends State<GlassFolderCard>
     final inkSoft = ink.withValues(alpha: isDark ? 0.58 : 0.55);
     final active = _hovered || _pressed;
 
-    // Motion parameters exactly as Amir's code: rest / hover / open.
+    // Motion parameters from Amir's code (hinge/spread/fan), with lift
+    // raised at his request so sheet heads peek out of the pocket even
+    // when closed: nearest sheet top = headroom+96+lift, front panel
+    // top edge = headroom+74=128. Closed top 92 (36 above the glass,
+    // title readable), hover/press 78, open 54. Stack steps keep the
+    // rearmost of four sheets inside the card (tops 56 / 48 / 12).
     final double hingeDeg = _open ? -24 : (active ? -11 : 0);
-    final double lift = _open ? -96 : (active ? -34 : 42);
+    final double lift = _open ? -96 : (active ? -72 : -58);
     final double spread = _open ? 40 : (active ? 8 : 0);
     final double fanDeg = _open ? 5 : (active ? 1.4 : 0);
-    final double stackStep = _open ? 30 : (active ? 10 : 15);
+    final double stackStep = _open ? 14 : (active ? 10 : 12);
 
     // Newest document nearest the glass (front of the stack).
     final visible = widget.docs.take(_maxVisible).toList().reversed.toList();
@@ -979,7 +984,7 @@ class _GlassFolderCardState extends State<GlassFolderCard>
                           if (_dropping)
                             Positioned(
                               left: 34,
-                              top: _headroom + 96 + 42,
+                              top: _headroom + 96 - 58,
                               width: _sheetW,
                               height: _sheetH,
                               child: TweenAnimationBuilder<double>(
