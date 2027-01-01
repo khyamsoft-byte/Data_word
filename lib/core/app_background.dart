@@ -15,8 +15,8 @@ class AppBackground extends StatelessWidget {
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final gradient = isDark
-        ? const [Color(0xFF122E25), AppColors.darkBackground, Color(0xFF07120E)]
-        : const [Color(0xFFFCF8EF), AppColors.cream, Color(0xFFEEE0C8)];
+        ? AppColors.darkBgGradient
+        : AppColors.lightBgGradient;
     final glows = isDark
         ? const [
             (Alignment(-0.55, -0.65), 0.9, Color(0x2E2E7D63)),

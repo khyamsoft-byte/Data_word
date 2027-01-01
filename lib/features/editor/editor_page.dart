@@ -5,6 +5,9 @@ import 'package:flutter_quill/flutter_quill.dart' hide EditorState;
 import 'package:hugeicons/hugeicons.dart';
 
 import '../../core/app_theme.dart';
+import '../../core/motion/data_word_animated_widgets.dart';
+import '../../core/motion/data_word_motion.dart';
+import '../../core/motion/data_word_page_transitions.dart';
 import '../../core/document_model.dart';
 import '../../core/persian.dart';
 import '../dictation/dictation_cubit.dart';
@@ -141,10 +144,9 @@ class _EditorViewState extends State<_EditorView> {
   }
 
   void _showDictation() {
-    showModalBottomSheet<void>(
-      context: context,
+    showDataWordSheet<void>(
+      context,
       isScrollControlled: true,
-      backgroundColor: Colors.transparent,
       builder: (_) => BlocProvider.value(
         value: _dictation,
         child: _DictationSheet(onImportAudio: _importAudio),
@@ -291,10 +293,21 @@ class _EditorViewState extends State<_EditorView> {
             return Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(
-                  state.document.title,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
+                Hero(
+                  tag: 'doc-hero-${state.document.id}',
+                  child: Material(
+                    type: MaterialType.transparency,
+                    child: Text(
+                      state.document.title,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        fontFamily: 'Lalezar',
+                        fontSize: 18,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  ),
                 ),
                 Text(
                   '$saveLabel • ${Fa.digits(state.wordCount)} واژه',
@@ -802,24 +815,27 @@ class _FloatingMiniBar extends StatelessWidget {
                     children: [
                       Tooltip(
                         message: 'تایپ صوتی فارسی',
-                        child: Material(
-                          color: state.listening
-                              ? AppColors.danger
-                              : AppColors.emerald,
-                          shape: const CircleBorder(),
-                          child: InkWell(
-                            customBorder: const CircleBorder(),
-                            onTap: onDictation,
-                            child: SizedBox(
-                              width: 54,
-                              height: 54,
-                              child: Center(
-                                child: HugeIcon(
-                                  icon: state.listening
-                                      ? HugeIcons.strokeRoundedStop
-                                      : HugeIcons.strokeRoundedMic01,
-                                  color: AppColors.onEmerald,
-                                  size: 25,
+                        child: Hero(
+                          tag: 'mic-hero',
+                          child: Material(
+                            color: state.listening
+                                ? AppColors.danger
+                                : AppColors.emerald,
+                            shape: const CircleBorder(),
+                            child: InkWell(
+                              customBorder: const CircleBorder(),
+                              onTap: onDictation,
+                              child: SizedBox(
+                                width: 54,
+                                height: 54,
+                                child: Center(
+                                  child: HugeIcon(
+                                    icon: state.listening
+                                        ? HugeIcons.strokeRoundedStop
+                                        : HugeIcons.strokeRoundedMic01,
+                                    color: AppColors.onEmerald,
+                                    size: 25,
+                                  ),
                                 ),
                               ),
                             ),
@@ -1208,22 +1224,29 @@ class _DictationSheet extends StatelessWidget {
                       children: [
                         Row(
                           children: [
-                            Container(
-                              width: 46,
-                              height: 46,
-                              decoration: BoxDecoration(
-                                color: state.listening
-                                    ? AppColors.danger
-                                    : AppColors.emerald,
-                                shape: BoxShape.circle,
-                              ),
-                              child: Center(
-                                child: HugeIcon(
-                                  icon: state.listening
-                                      ? HugeIcons.strokeRoundedStop
-                                      : HugeIcons.strokeRoundedAiVoice,
-                                  color: AppColors.onEmerald,
-                                  size: 23,
+                            DataWordPulseRing(
+                              recording: state.listening,
+                              size: 46,
+                              child: Hero(
+                                tag: 'mic-hero',
+                                child: Container(
+                                  width: 46,
+                                  height: 46,
+                                  decoration: BoxDecoration(
+                                    color: state.listening
+                                        ? AppColors.danger
+                                        : AppColors.emerald,
+                                    shape: BoxShape.circle,
+                                  ),
+                                  child: Center(
+                                    child: HugeIcon(
+                                      icon: state.listening
+                                          ? HugeIcons.strokeRoundedStop
+                                          : HugeIcons.strokeRoundedAiVoice,
+                                      color: AppColors.onEmerald,
+                                      size: 23,
+                                    ),
+                                  ),
                                 ),
                               ),
                             ),
@@ -1299,55 +1322,94 @@ class _DictationSheet extends StatelessWidget {
                     ),
                   ),
                   const SizedBox(height: 14),
-                  if (state.listening)
-                    FilledButton.icon(
-                      style: FilledButton.styleFrom(
-                        backgroundColor: AppColors.danger,
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(999),
-                        ),
-                        padding: const EdgeInsets.symmetric(vertical: 15),
+                  DataWordExpandableGlassCard(
+                    title: 'فرمان‌های صوتی',
+                    child: Text(
+                      '«نقطه»، «ویرگول»، «علامت سؤال»، «خط جدید» و «پاراگراف جدید» را وسط صحبت بگویید تا نشانه‌گذاری خودکار انجام شود.',
+                      style: TextStyle(
+                        fontFamily: 'Lalezar',
+                        fontSize: 13,
+                        height: 1.9,
+                        color: p.text,
                       ),
-                      onPressed: cubit.stopListening,
-                      icon: const HugeIcon(
-                        icon: HugeIcons.strokeRoundedStop,
-                        color: AppColors.onEmerald,
-                      ),
-                      label: const Text('پایان و درج متن'),
-                    )
-                  else if (ready)
-                    FilledButton.icon(
-                      style: FilledButton.styleFrom(
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(999),
-                        ),
-                        padding: const EdgeInsets.symmetric(vertical: 15),
-                      ),
-                      onPressed: cubit.startListening,
-                      icon: const HugeIcon(
-                        icon: HugeIcons.strokeRoundedMic01,
-                        color: AppColors.onEmerald,
-                      ),
-                      label: const Text('شروع دیکته'),
-                    )
-                  else if (state.engineInfo?.status ==
-                      EngineStatus.modelMissing)
-                    FilledButton.icon(
-                      style: FilledButton.styleFrom(
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(999),
-                        ),
-                        padding: const EdgeInsets.symmetric(vertical: 15),
-                      ),
-                      onPressed: state.phase == DictationPhase.downloading
-                          ? null
-                          : cubit.downloadModel,
-                      icon: const HugeIcon(
-                        icon: HugeIcons.strokeRoundedDownload01,
-                        color: AppColors.onEmerald,
-                      ),
-                      label: const Text('دانلود مدل فارسی (حدود ۳۴ مگابایت)'),
                     ),
+                  ),
+                  const SizedBox(height: 14),
+                  DataWordTabSwitcher(
+                    child: KeyedSubtree(
+                      key: ValueKey(state.listening),
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          if (state.listening)
+                            FilledButton.icon(
+                              style: FilledButton.styleFrom(
+                                backgroundColor: AppColors.danger,
+                                shape: RoundedRectangleBorder(
+                                  borderRadius: BorderRadius.circular(999),
+                                ),
+                                padding: const EdgeInsets.symmetric(
+                                  vertical: 15,
+                                ),
+                              ),
+                              onPressed: () {
+                                DataWordHaptics.recordToggle();
+                                cubit.stopListening();
+                              },
+                              icon: const HugeIcon(
+                                icon: HugeIcons.strokeRoundedStop,
+                                color: AppColors.onEmerald,
+                              ),
+                              label: const Text('پایان و درج متن'),
+                            )
+                          else if (ready)
+                            FilledButton.icon(
+                              style: FilledButton.styleFrom(
+                                shape: RoundedRectangleBorder(
+                                  borderRadius: BorderRadius.circular(999),
+                                ),
+                                padding: const EdgeInsets.symmetric(
+                                  vertical: 15,
+                                ),
+                              ),
+                              onPressed: () {
+                                DataWordHaptics.recordToggle();
+                                cubit.startListening();
+                              },
+                              icon: const HugeIcon(
+                                icon: HugeIcons.strokeRoundedMic01,
+                                color: AppColors.onEmerald,
+                              ),
+                              label: const Text('شروع دیکته'),
+                            )
+                          else if (state.engineInfo?.status ==
+                              EngineStatus.modelMissing)
+                            FilledButton.icon(
+                              style: FilledButton.styleFrom(
+                                shape: RoundedRectangleBorder(
+                                  borderRadius: BorderRadius.circular(999),
+                                ),
+                                padding: const EdgeInsets.symmetric(
+                                  vertical: 15,
+                                ),
+                              ),
+                              onPressed:
+                                  state.phase == DictationPhase.downloading
+                                  ? null
+                                  : cubit.downloadModel,
+                              icon: const HugeIcon(
+                                icon: HugeIcons.strokeRoundedDownload01,
+                                color: AppColors.onEmerald,
+                              ),
+                              label: const Text(
+                                'دانلود مدل فارسی (حدود ۳۴ مگابایت)',
+                              ),
+                            ),
+                        ],
+                      ),
+                    ),
+                  ),
                   const SizedBox(height: 10),
                   OutlinedButton.icon(
                     style: OutlinedButton.styleFrom(

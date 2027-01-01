@@ -15,6 +15,16 @@ abstract final class AppColors {
   static const page = Color(0xFFFFFFFF);
   static const pageText = Color(0xFF1A1A1A);
   static const danger = Color(0xFFD64545);
+
+  // Background gradients from Amir's palette kit (2027-01-01).
+  static const lightBgGradient = [Color(0xFFFCF8EF), cream, Color(0xFFEEE0C8)];
+  static const darkBgGradient = [
+    Color(0xFF122E25),
+    darkBackground,
+    Color(0xFF07120E),
+  ];
+
+  static Color gold(bool isDark) => isDark ? goldDark : goldLight;
 }
 
 ThemeData buildAppTheme(Brightness brightness) {

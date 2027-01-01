@@ -1,11 +1,11 @@
 {
-    "name": "word_voice",
-    "short_name": "word_voice",
+    "name": "دیتا ورد",
+    "short_name": "دیتا ورد",
     "start_url": ".",
     "display": "standalone",
-    "background_color": "#0175C2",
-    "theme_color": "#0175C2",
-    "description": "A new Flutter project.",
+    "background_color": "#F7F1E3",
+    "theme_color": "#064E3B",
+    "description": "تایپ صوتی فارسی و ویرایشگر سند Word",
     "orientation": "portrait-primary",
     "prefer_related_applications": false,
     "icons": [

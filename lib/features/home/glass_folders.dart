@@ -6,6 +6,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:hugeicons/hugeicons.dart';
 
 import '../../core/app_theme.dart';
+import '../../core/motion/data_word_page_transitions.dart';
 import '../../core/document_model.dart';
 import '../../core/persian.dart';
 import '../editor/soft_ui.dart';
@@ -122,19 +123,23 @@ class FoldersSection extends StatelessWidget {
                         for (final folder in state.folders)
                           SizedBox(
                             width: cardWidth,
-                            child: GlassFolderCard(
-                              folder: folder,
-                              docs: state.docsInFolder(folder.id),
-                              onOpenDoc: onOpenDoc,
-                              onShowAll: () => showFolderDocsSheet(
-                                context,
+                            child: Hero(
+                              tag: 'folder-hero-${folder.id}',
+                              flightShuttleBuilder: _folderFlightShuttle,
+                              child: GlassFolderCard(
                                 folder: folder,
+                                docs: state.docsInFolder(folder.id),
                                 onOpenDoc: onOpenDoc,
-                                onNewInFolder: onNewInFolder,
+                                onShowAll: () => showFolderDocsSheet(
+                                  context,
+                                  folder: folder,
+                                  onOpenDoc: onOpenDoc,
+                                  onNewInFolder: onNewInFolder,
+                                ),
+                                onAdd: () => onNewInFolder(folder),
+                                onRename: () => _renameFolder(context, folder),
+                                onDelete: () => _deleteFolder(context, folder),
                               ),
-                              onAdd: () => onNewInFolder(folder),
-                              onRename: () => _renameFolder(context, folder),
-                              onDelete: () => _deleteFolder(context, folder),
                             ),
                           ),
                       ],
@@ -343,179 +348,182 @@ Future<void> showFolderDocsSheet(
   required NewInFolderCallback onNewInFolder,
 }) {
   final library = context.read<LibraryCubit>();
-  return showModalBottomSheet<void>(
-    context: context,
+  return showDataWordSheet<void>(
+    context,
     isScrollControlled: true,
-    backgroundColor: Colors.transparent,
     builder: (ctx) {
       final p = SoftPalette.of(ctx);
       return Padding(
         padding: const EdgeInsets.fromLTRB(10, 0, 10, 10),
-        child: SoftSheet(
-          title: folder.name,
-          child: BlocProvider.value(
-            value: library,
-            child: BlocBuilder<LibraryCubit, LibraryState>(
-              builder: (ctx, state) {
-                final docs = state.docsInFolder(folder.id);
-                return ConstrainedBox(
-                  constraints: BoxConstraints(
-                    maxHeight: MediaQuery.sizeOf(ctx).height * 0.62,
-                  ),
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      Text(
-                        '${Fa.digits(docs.length)} سند در این پوشه',
-                        style: TextStyle(
-                          fontFamily: 'Lalezar',
-                          fontSize: 12.5,
-                          color: p.muted,
+        child: Hero(
+          tag: 'folder-hero-${folder.id}',
+          flightShuttleBuilder: _folderFlightShuttle,
+          child: SoftSheet(
+            title: folder.name,
+            child: BlocProvider.value(
+              value: library,
+              child: BlocBuilder<LibraryCubit, LibraryState>(
+                builder: (ctx, state) {
+                  final docs = state.docsInFolder(folder.id);
+                  return ConstrainedBox(
+                    constraints: BoxConstraints(
+                      maxHeight: MediaQuery.sizeOf(ctx).height * 0.62,
+                    ),
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        Text(
+                          '${Fa.digits(docs.length)} سند در این پوشه',
+                          style: TextStyle(
+                            fontFamily: 'Lalezar',
+                            fontSize: 12.5,
+                            color: p.muted,
+                          ),
                         ),
-                      ),
-                      const SizedBox(height: 12),
-                      Flexible(
-                        child: docs.isEmpty
-                            ? Padding(
-                                padding: const EdgeInsets.symmetric(
-                                  vertical: 20,
-                                ),
-                                child: Column(
-                                  mainAxisSize: MainAxisSize.min,
-                                  children: [
-                                    HugeIcon(
-                                      icon: HugeIcons.strokeRoundedFolderOpen,
-                                      size: 34,
-                                      color: p.muted,
-                                    ),
-                                    const SizedBox(height: 10),
-                                    Text(
-                                      'این پوشه هنوز خالی است.',
-                                      style: TextStyle(
-                                        fontFamily: 'Lalezar',
+                        const SizedBox(height: 12),
+                        Flexible(
+                          child: docs.isEmpty
+                              ? Padding(
+                                  padding: const EdgeInsets.symmetric(
+                                    vertical: 20,
+                                  ),
+                                  child: Column(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      HugeIcon(
+                                        icon: HugeIcons.strokeRoundedFolderOpen,
+                                        size: 34,
                                         color: p.muted,
                                       ),
-                                    ),
-                                  ],
-                                ),
-                              )
-                            : ListView.separated(
-                                shrinkWrap: true,
-                                itemCount: docs.length,
-                                separatorBuilder: (_, _) =>
-                                    const SizedBox(height: 8),
-                                itemBuilder: (_, i) {
-                                  final doc = docs[i];
-                                  return Material(
-                                    color: p.card,
-                                    borderRadius: BorderRadius.circular(18),
-                                    child: InkWell(
-                                      borderRadius: BorderRadius.circular(18),
-                                      onTap: () {
-                                        Navigator.pop(ctx);
-                                        onOpenDoc(doc);
-                                      },
-                                      child: Container(
-                                        constraints: const BoxConstraints(
-                                          minHeight: 56,
-                                        ),
-                                        padding: const EdgeInsets.symmetric(
-                                          horizontal: 14,
-                                          vertical: 10,
-                                        ),
-                                        decoration: BoxDecoration(
-                                          borderRadius: BorderRadius.circular(
-                                            18,
-                                          ),
-                                          border: Border.all(
-                                            color: p.border.withValues(
-                                              alpha: 0.7,
-                                            ),
-                                          ),
-                                        ),
-                                        child: Row(
-                                          children: [
-                                            Container(
-                                              width: 40,
-                                              height: 40,
-                                              decoration: BoxDecoration(
-                                                color: p.control,
-                                                shape: BoxShape.circle,
-                                              ),
-                                              child: Center(
-                                                child: HugeIcon(
-                                                  icon: HugeIcons
-                                                      .strokeRoundedDoc01,
-                                                  size: 19,
-                                                  color: p.accent,
-                                                ),
-                                              ),
-                                            ),
-                                            const SizedBox(width: 12),
-                                            Expanded(
-                                              child: Column(
-                                                crossAxisAlignment:
-                                                    CrossAxisAlignment.start,
-                                                children: [
-                                                  Text(
-                                                    doc.title,
-                                                    maxLines: 1,
-                                                    overflow:
-                                                        TextOverflow.ellipsis,
-                                                    style: TextStyle(
-                                                      fontFamily: 'Lalezar',
-                                                      fontSize: 14.5,
-                                                      fontWeight:
-                                                          FontWeight.w700,
-                                                      color: p.text,
-                                                    ),
-                                                  ),
-                                                  Text(
-                                                    '${Fa.digits(doc.wordCount)} واژه • آخرین ویرایش ${Fa.dateTimeLabel(doc.updatedAt)}',
-                                                    maxLines: 1,
-                                                    overflow:
-                                                        TextOverflow.ellipsis,
-                                                    style: TextStyle(
-                                                      fontFamily: 'Lalezar',
-                                                      fontSize: 11.5,
-                                                      color: p.muted,
-                                                    ),
-                                                  ),
-                                                ],
-                                              ),
-                                            ),
-                                            HugeIcon(
-                                              icon: HugeIcons
-                                                  .strokeRoundedArrowLeft01,
-                                              size: 18,
-                                              color: p.muted,
-                                            ),
-                                          ],
+                                      const SizedBox(height: 10),
+                                      Text(
+                                        'این پوشه هنوز خالی است.',
+                                        style: TextStyle(
+                                          fontFamily: 'Lalezar',
+                                          color: p.muted,
                                         ),
                                       ),
-                                    ),
-                                  );
-                                },
-                              ),
-                      ),
-                      const SizedBox(height: 14),
-                      FilledButton.icon(
-                        onPressed: () {
-                          Navigator.pop(ctx);
-                          onNewInFolder(folder);
-                        },
-                        icon: const HugeIcon(
-                          icon: HugeIcons.strokeRoundedPlusSign,
-                          color: AppColors.onEmerald,
-                          size: 18,
+                                    ],
+                                  ),
+                                )
+                              : ListView.separated(
+                                  shrinkWrap: true,
+                                  itemCount: docs.length,
+                                  separatorBuilder: (_, _) =>
+                                      const SizedBox(height: 8),
+                                  itemBuilder: (_, i) {
+                                    final doc = docs[i];
+                                    return Material(
+                                      color: p.card,
+                                      borderRadius: BorderRadius.circular(18),
+                                      child: InkWell(
+                                        borderRadius: BorderRadius.circular(18),
+                                        onTap: () {
+                                          Navigator.pop(ctx);
+                                          onOpenDoc(doc);
+                                        },
+                                        child: Container(
+                                          constraints: const BoxConstraints(
+                                            minHeight: 56,
+                                          ),
+                                          padding: const EdgeInsets.symmetric(
+                                            horizontal: 14,
+                                            vertical: 10,
+                                          ),
+                                          decoration: BoxDecoration(
+                                            borderRadius: BorderRadius.circular(
+                                              18,
+                                            ),
+                                            border: Border.all(
+                                              color: p.border.withValues(
+                                                alpha: 0.7,
+                                              ),
+                                            ),
+                                          ),
+                                          child: Row(
+                                            children: [
+                                              Container(
+                                                width: 40,
+                                                height: 40,
+                                                decoration: BoxDecoration(
+                                                  color: p.control,
+                                                  shape: BoxShape.circle,
+                                                ),
+                                                child: Center(
+                                                  child: HugeIcon(
+                                                    icon: HugeIcons
+                                                        .strokeRoundedDoc01,
+                                                    size: 19,
+                                                    color: p.accent,
+                                                  ),
+                                                ),
+                                              ),
+                                              const SizedBox(width: 12),
+                                              Expanded(
+                                                child: Column(
+                                                  crossAxisAlignment:
+                                                      CrossAxisAlignment.start,
+                                                  children: [
+                                                    Text(
+                                                      doc.title,
+                                                      maxLines: 1,
+                                                      overflow:
+                                                          TextOverflow.ellipsis,
+                                                      style: TextStyle(
+                                                        fontFamily: 'Lalezar',
+                                                        fontSize: 14.5,
+                                                        fontWeight:
+                                                            FontWeight.w700,
+                                                        color: p.text,
+                                                      ),
+                                                    ),
+                                                    Text(
+                                                      '${Fa.digits(doc.wordCount)} واژه • آخرین ویرایش ${Fa.dateTimeLabel(doc.updatedAt)}',
+                                                      maxLines: 1,
+                                                      overflow:
+                                                          TextOverflow.ellipsis,
+                                                      style: TextStyle(
+                                                        fontFamily: 'Lalezar',
+                                                        fontSize: 11.5,
+                                                        color: p.muted,
+                                                      ),
+                                                    ),
+                                                  ],
+                                                ),
+                                              ),
+                                              HugeIcon(
+                                                icon: HugeIcons
+                                                    .strokeRoundedArrowLeft01,
+                                                size: 18,
+                                                color: p.muted,
+                                              ),
+                                            ],
+                                          ),
+                                        ),
+                                      ),
+                                    );
+                                  },
+                                ),
                         ),
-                        label: const Text('سند جدید در این پوشه'),
-                      ),
-                    ],
-                  ),
-                );
-              },
+                        const SizedBox(height: 14),
+                        FilledButton.icon(
+                          onPressed: () {
+                            Navigator.pop(ctx);
+                            onNewInFolder(folder);
+                          },
+                          icon: const HugeIcon(
+                            icon: HugeIcons.strokeRoundedPlusSign,
+                            color: AppColors.onEmerald,
+                            size: 18,
+                          ),
+                          label: const Text('سند جدید در این پوشه'),
+                        ),
+                      ],
+                    ),
+                  );
+                },
+              ),
             ),
           ),
         ),
@@ -524,16 +532,14 @@ Future<void> showFolderDocsSheet(
   );
 }
 
-/// Sheet to move a document into a folder (or out of all folders).
 Future<void> showMoveToFolderSheet(
   BuildContext context, {
   required WordDocumentModel doc,
 }) {
   final library = context.read<LibraryCubit>();
-  return showModalBottomSheet<void>(
-    context: context,
+  return showDataWordSheet<void>(
+    context,
     isScrollControlled: true,
-    backgroundColor: Colors.transparent,
     builder: (ctx) {
       final p = SoftPalette.of(ctx);
       Widget row({
@@ -1685,4 +1691,24 @@ class _LiquidArtPainter extends CustomPainter {
   @override
   bool shouldRepaint(covariant _LiquidArtPainter oldDelegate) =>
       oldDelegate.preset != preset || oldDelegate.seed != seed;
+}
+
+/// Folder Hero flight (card → folder contents sheet; folders have no
+/// separate page in this app): transparent Material, fitted child.
+Widget _folderFlightShuttle(
+  BuildContext context,
+  Animation<double> animation,
+  HeroFlightDirection direction,
+  BuildContext fromContext,
+  BuildContext toContext,
+) {
+  final hero =
+      (direction == HeroFlightDirection.push
+              ? toContext.widget
+              : fromContext.widget)
+          as Hero;
+  return Material(
+    type: MaterialType.transparency,
+    child: FittedBox(fit: BoxFit.contain, child: hero.child),
+  );
 }

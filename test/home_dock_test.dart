@@ -16,10 +16,12 @@ void main() {
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 600));
 
-    // Five symmetric destinations, centre dictation included.
-    for (final label in ['خانه', 'سند جدید', 'دیکته', 'بازکردن', 'قالب‌ها']) {
+    // Liquid-glass navbar: four labelled tabs plus the separate
+    // dictation extra button (icon-only, labelled for semantics).
+    for (final label in ['خانه', 'سند جدید', 'بازکردن', 'قالب‌ها']) {
       expect(find.text(label), findsOneWidget, reason: label);
     }
+    expect(find.bySemanticsLabel('دیکته'), findsOneWidget);
     // Hero title in Lalezar with the microphone photo.
     expect(find.text('ساخت ورد صوتی'), findsOneWidget);
     expect(find.byType(Image), findsOneWidget);

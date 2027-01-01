@@ -4,6 +4,8 @@ import 'package:flutter/material.dart';
 import 'package:hugeicons/hugeicons.dart';
 
 import '../../core/app_theme.dart';
+import '../../core/motion/data_word_motion.dart';
+import '../../core/motion/data_word_page_transitions.dart';
 import '../../core/document_model.dart';
 import '../../core/persian.dart';
 import '../editor/soft_ui.dart';
@@ -101,12 +103,11 @@ class _RecentDocRowState extends State<RecentDocRow>
       done?.call();
       return;
     }
-    _slideAnim = Tween<double>(
-      begin: _offset,
-      end: target,
-    ).animate(CurvedAnimation(parent: _slide, curve: Curves.easeOutCubic));
+    _slideAnim = Tween<double>(begin: _offset, end: target).animate(
+      CurvedAnimation(parent: _slide, curve: DataWordMotion.luxuryEase),
+    );
     _slide
-      ..duration = const Duration(milliseconds: 260)
+      ..duration = DataWordMotion.fast
       ..reset();
     _slide.forward().whenCompleteOrCancel(() => done?.call());
   }
@@ -155,7 +156,7 @@ class _RecentDocRowState extends State<RecentDocRow>
           return;
         }
         _collapse
-          ..duration = const Duration(milliseconds: 240)
+          ..duration = DataWordMotion.fast
           ..reverse().whenCompleteOrCancel(() {
             if (mounted) widget.onDelete();
           });
@@ -187,203 +188,212 @@ class _RecentDocRowState extends State<RecentDocRow>
     return SizeTransition(
       sizeFactor: _collapse,
       alignment: const Alignment(0, -1),
-      child: LayoutBuilder(
-        builder: (context, constraints) {
-          _width = constraints.maxWidth;
-          return SizedBox(
-            height: RecentDocRow.rowHeight,
-            child: Stack(
-              children: [
-                // Delete background, revealed on the physical left.
-                Positioned.fill(
-                  child: Container(
-                    decoration: BoxDecoration(
-                      color: Color.lerp(
-                        AppColors.danger.withValues(alpha: 0.14),
-                        AppColors.danger.withValues(alpha: 0.85),
-                        deleteReveal,
+      child: AnimatedBuilder(
+        animation: _collapse,
+        builder: (context, child) =>
+            Opacity(opacity: _collapse.value.clamp(0.0, 1.0), child: child),
+        child: LayoutBuilder(
+          builder: (context, constraints) {
+            _width = constraints.maxWidth;
+            return SizedBox(
+              height: RecentDocRow.rowHeight,
+              child: Stack(
+                children: [
+                  // Delete background, revealed on the physical left.
+                  Positioned.fill(
+                    child: Container(
+                      decoration: BoxDecoration(
+                        color: Color.lerp(
+                          AppColors.danger.withValues(alpha: 0.14),
+                          AppColors.danger.withValues(alpha: 0.85),
+                          deleteReveal,
+                        ),
+                        borderRadius: BorderRadius.circular(20),
                       ),
-                      borderRadius: BorderRadius.circular(20),
-                    ),
-                    alignment: Alignment.centerLeft,
-                    padding: const EdgeInsets.only(left: 18),
-                    child: Opacity(
-                      opacity: _offset > 8 ? 1 : 0,
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          HugeIcon(
-                            icon: HugeIcons.strokeRoundedDelete02,
-                            size: 22,
-                            color: deleteReveal > 0.55
-                                ? Colors.white
-                                : AppColors.danger,
-                          ),
-                          const SizedBox(width: 6),
-                          Text(
-                            'حذف',
-                            style: TextStyle(
-                              fontFamily: 'Lalezar',
-                              fontSize: 14,
-                              fontWeight: FontWeight.w700,
+                      alignment: Alignment.centerLeft,
+                      padding: const EdgeInsets.only(left: 18),
+                      child: Opacity(
+                        opacity: _offset > 8 ? 1 : 0,
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            HugeIcon(
+                              icon: HugeIcons.strokeRoundedDelete02,
+                              size: 22,
                               color: deleteReveal > 0.55
                                   ? Colors.white
                                   : AppColors.danger,
                             ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
-                ),
-                // Actions, revealed on the physical right.
-                Positioned(
-                  right: 0,
-                  top: 0,
-                  bottom: 0,
-                  width: RecentDocRow.actionsWidth,
-                  child: Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-                    children: [
-                      _RowAction(
-                        icon: HugeIcons.strokeRoundedPencilEdit01,
-                        label: 'ویرایش',
-                        primary: true,
-                        onTap: () => _closeThen(widget.onEdit),
-                      ),
-                      _RowAction(
-                        icon: HugeIcons.strokeRoundedEye,
-                        label: 'نمایش',
-                        onTap: () => _closeThen(widget.onPreview),
-                      ),
-                      _RowAction(
-                        icon: HugeIcons.strokeRoundedFolder01,
-                        label: 'پوشه',
-                        semanticLabel: 'انتقال به پوشه',
-                        onTap: () => _closeThen(widget.onMove),
-                      ),
-                      _RowAction(
-                        icon: HugeIcons.strokeRoundedEdit02,
-                        label: 'نام',
-                        semanticLabel: 'تغییر نام',
-                        onTap: () => _closeThen(widget.onRename),
-                      ),
-                    ],
-                  ),
-                ),
-                // The row itself.
-                Transform.translate(
-                  offset: Offset(_offset, 0),
-                  child: GestureDetector(
-                    behavior: HitTestBehavior.opaque,
-                    onHorizontalDragUpdate: _onDragUpdate,
-                    onHorizontalDragEnd: _onDragEnd,
-                    onTap: () {
-                      if (widget.open) {
-                        widget.onOpenChanged(false);
-                        _animateTo(0);
-                      } else {
-                        widget.onTap();
-                      }
-                    },
-                    onLongPress: () {
-                      final openIt = !widget.open;
-                      widget.onOpenChanged(openIt);
-                      _animateTo(openIt ? -RecentDocRow.actionsWidth : 0);
-                    },
-                    child: Semantics(
-                      button: true,
-                      label: 'سند ${doc.title}، $meta',
-                      hint: 'برای گزینه‌ها به چپ بکشید، برای حذف به راست',
-                      child: Container(
-                        height: RecentDocRow.rowHeight,
-                        padding: const EdgeInsets.symmetric(horizontal: 14),
-                        decoration: BoxDecoration(
-                          color: p.card,
-                          borderRadius: BorderRadius.circular(20),
-                          border: Border.all(
-                            color: p.border.withValues(alpha: 0.8),
-                          ),
-                          boxShadow: [
-                            BoxShadow(
-                              color: p.shadow,
-                              blurRadius: 10,
-                              offset: const Offset(0, 3),
+                            const SizedBox(width: 6),
+                            Text(
+                              'حذف',
+                              style: TextStyle(
+                                fontFamily: 'Lalezar',
+                                fontSize: 14,
+                                fontWeight: FontWeight.w700,
+                                color: deleteReveal > 0.55
+                                    ? Colors.white
+                                    : AppColors.danger,
+                              ),
                             ),
                           ],
                         ),
-                        child: Row(
-                          children: [
-                            Container(
-                              width: 48,
-                              height: 48,
-                              decoration: BoxDecoration(
-                                color: p.isDark
-                                    ? AppColors.emerald
-                                    : const Color(0xFFE3EFE7),
-                                shape: BoxShape.circle,
+                      ),
+                    ),
+                  ),
+                  // Actions, revealed on the physical right.
+                  Positioned(
+                    right: 0,
+                    top: 0,
+                    bottom: 0,
+                    width: RecentDocRow.actionsWidth,
+                    child: Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+                      children: [
+                        _RowAction(
+                          icon: HugeIcons.strokeRoundedPencilEdit01,
+                          label: 'ویرایش',
+                          primary: true,
+                          onTap: () => _closeThen(widget.onEdit),
+                        ),
+                        _RowAction(
+                          icon: HugeIcons.strokeRoundedEye,
+                          label: 'نمایش',
+                          onTap: () => _closeThen(widget.onPreview),
+                        ),
+                        _RowAction(
+                          icon: HugeIcons.strokeRoundedFolder01,
+                          label: 'پوشه',
+                          semanticLabel: 'انتقال به پوشه',
+                          onTap: () => _closeThen(widget.onMove),
+                        ),
+                        _RowAction(
+                          icon: HugeIcons.strokeRoundedEdit02,
+                          label: 'نام',
+                          semanticLabel: 'تغییر نام',
+                          onTap: () => _closeThen(widget.onRename),
+                        ),
+                      ],
+                    ),
+                  ),
+                  // The row itself.
+                  Transform.translate(
+                    offset: Offset(_offset, 0),
+                    child: GestureDetector(
+                      behavior: HitTestBehavior.opaque,
+                      onHorizontalDragUpdate: _onDragUpdate,
+                      onHorizontalDragEnd: _onDragEnd,
+                      onTap: () {
+                        if (widget.open) {
+                          widget.onOpenChanged(false);
+                          _animateTo(0);
+                        } else {
+                          widget.onTap();
+                        }
+                      },
+                      onLongPress: () {
+                        final openIt = !widget.open;
+                        widget.onOpenChanged(openIt);
+                        _animateTo(openIt ? -RecentDocRow.actionsWidth : 0);
+                      },
+                      child: Semantics(
+                        button: true,
+                        label: 'سند ${doc.title}، $meta',
+                        hint: 'برای گزینه‌ها به چپ بکشید، برای حذف به راست',
+                        child: Container(
+                          height: RecentDocRow.rowHeight,
+                          padding: const EdgeInsets.symmetric(horizontal: 14),
+                          decoration: BoxDecoration(
+                            color: p.card,
+                            borderRadius: BorderRadius.circular(20),
+                            border: Border.all(
+                              color: p.border.withValues(alpha: 0.8),
+                            ),
+                            boxShadow: [
+                              BoxShadow(
+                                color: p.shadow,
+                                blurRadius: 10,
+                                offset: const Offset(0, 3),
                               ),
-                              child: Center(
-                                child: Text(
-                                  firstLetter,
-                                  style: TextStyle(
-                                    fontFamily: 'Lalezar',
-                                    fontSize: 20,
-                                    fontWeight: FontWeight.w800,
+                            ],
+                          ),
+                          child: Row(
+                            children: [
+                              Hero(
+                                tag: 'doc-hero-${doc.id}',
+                                flightShuttleBuilder: _docFlightShuttle,
+                                child: Container(
+                                  width: 48,
+                                  height: 48,
+                                  decoration: BoxDecoration(
                                     color: p.isDark
-                                        ? AppColors.onEmerald
-                                        : AppColors.emerald,
+                                        ? AppColors.emerald
+                                        : const Color(0xFFE3EFE7),
+                                    shape: BoxShape.circle,
+                                  ),
+                                  child: Center(
+                                    child: Text(
+                                      firstLetter,
+                                      style: TextStyle(
+                                        fontFamily: 'Lalezar',
+                                        fontSize: 20,
+                                        fontWeight: FontWeight.w800,
+                                        color: p.isDark
+                                            ? AppColors.onEmerald
+                                            : AppColors.emerald,
+                                      ),
+                                    ),
                                   ),
                                 ),
                               ),
-                            ),
-                            const SizedBox(width: 12),
-                            Expanded(
-                              child: Column(
-                                mainAxisAlignment: MainAxisAlignment.center,
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Text(
-                                    doc.title,
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
-                                    style: TextStyle(
-                                      fontFamily: 'Lalezar',
-                                      fontSize: 15.5,
-                                      fontWeight: FontWeight.w700,
-                                      height: 1.4,
-                                      color: p.text,
+                              const SizedBox(width: 12),
+                              Expanded(
+                                child: Column(
+                                  mainAxisAlignment: MainAxisAlignment.center,
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Text(
+                                      doc.title,
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: TextStyle(
+                                        fontFamily: 'Lalezar',
+                                        fontSize: 15.5,
+                                        fontWeight: FontWeight.w700,
+                                        height: 1.4,
+                                        color: p.text,
+                                      ),
                                     ),
-                                  ),
-                                  Text(
-                                    meta,
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
-                                    style: TextStyle(
-                                      fontFamily: 'Lalezar',
-                                      fontSize: 12,
-                                      color: p.muted,
+                                    Text(
+                                      meta,
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: TextStyle(
+                                        fontFamily: 'Lalezar',
+                                        fontSize: 12,
+                                        color: p.muted,
+                                      ),
                                     ),
-                                  ),
-                                ],
+                                  ],
+                                ),
                               ),
-                            ),
-                            const SizedBox(width: 6),
-                            HugeIcon(
-                              icon: HugeIcons.strokeRoundedArrowLeft01,
-                              size: 16,
-                              color: p.muted.withValues(alpha: 0.6),
-                            ),
-                          ],
+                              const SizedBox(width: 6),
+                              HugeIcon(
+                                icon: HugeIcons.strokeRoundedArrowLeft01,
+                                size: 16,
+                                color: p.muted.withValues(alpha: 0.6),
+                              ),
+                            ],
+                          ),
                         ),
                       ),
                     ),
                   ),
-                ),
-              ],
-            ),
-          );
-        },
+                ],
+              ),
+            );
+          },
+        ),
       ),
     );
   }
@@ -465,10 +475,9 @@ Future<void> showDocPreviewSheet(
   required String? folderName,
   required VoidCallback onEdit,
 }) {
-  return showModalBottomSheet<void>(
-    context: context,
+  return showDataWordSheet<void>(
+    context,
     isScrollControlled: true,
-    backgroundColor: Colors.transparent,
     builder: (ctx) {
       final p = SoftPalette.of(ctx);
       final text = doc.plainText.trim();
@@ -702,4 +711,31 @@ class _PendingDeleteBarState extends State<PendingDeleteBar>
       ),
     );
   }
+}
+
+/// Doc Hero flight: transparent Material, radius morphs 12→24, the
+/// title letter stays fitted so the font never jumps.
+Widget _docFlightShuttle(
+  BuildContext context,
+  Animation<double> animation,
+  HeroFlightDirection direction,
+  BuildContext fromContext,
+  BuildContext toContext,
+) {
+  final hero =
+      (direction == HeroFlightDirection.push
+              ? toContext.widget
+              : fromContext.widget)
+          as Hero;
+  return AnimatedBuilder(
+    animation: animation,
+    builder: (context, child) => Material(
+      type: MaterialType.transparency,
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(12 + 12 * animation.value),
+        child: FittedBox(fit: BoxFit.contain, child: child),
+      ),
+    ),
+    child: hero.child,
+  );
 }
