@@ -76,5 +76,27 @@ ThemeData buildAppTheme(Brightness brightness) {
       border: OutlineInputBorder(borderRadius: BorderRadius.circular(14)),
       filled: true,
     ),
+    dividerTheme: DividerThemeData(
+      color: gold.withValues(alpha: .35),
+      thickness: 1,
+    ),
+    popupMenuTheme: PopupMenuThemeData(
+      color: isDark ? AppColors.darkSurface : Colors.white,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+      textStyle: TextStyle(fontFamily: 'Vazirmatn', color: scheme.onSurface),
+    ),
+    snackBarTheme: SnackBarThemeData(
+      backgroundColor: AppColors.emerald,
+      contentTextStyle: const TextStyle(
+        fontFamily: 'Vazirmatn',
+        color: AppColors.onEmerald,
+      ),
+      behavior: SnackBarBehavior.floating,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+    ),
+    dialogTheme: DialogThemeData(
+      backgroundColor: isDark ? AppColors.darkSurface : AppColors.cream,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(22)),
+    ),
   );
 }

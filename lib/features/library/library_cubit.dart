@@ -2,6 +2,7 @@ import 'package:equatable/equatable.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../../core/document_model.dart';
+import '../templates/document_templates.dart';
 import 'document_store.dart';
 
 enum LibraryStatus { loading, ready, error }
@@ -53,6 +54,15 @@ class LibraryCubit extends Cubit<LibraryState> {
 
   Future<WordDocumentModel> createBlank() async {
     final doc = WordDocumentModel.blank();
+    await store.save(doc);
+    await load();
+    return doc;
+  }
+
+  Future<WordDocumentModel> createFromTemplate(
+    DocumentTemplate template,
+  ) async {
+    final doc = template.createDocument();
     await store.save(doc);
     await load();
     return doc;

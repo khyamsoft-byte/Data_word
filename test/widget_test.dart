@@ -14,7 +14,8 @@ void main() {
     expect(find.text('سند جدید'), findsOneWidget);
     expect(find.text('بازکردن Word'), findsOneWidget);
     expect(find.text('تایپ صوتی'), findsOneWidget);
-    expect(find.text('سندهای اخیر'), findsOneWidget);
+    expect(find.text('قالب‌های سریع'), findsOneWidget);
+    expect(find.text('اسناد اخیر'), findsOneWidget);
   });
 
   testWidgets('new document opens the A4 editor', (tester) async {

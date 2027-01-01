@@ -1,7 +1,7 @@
 name: word_voice
 description: "تایپ صوتی فارسی و ویرایشگر سند Word با خروجی DOCX و PDF"
 publish_to: 'none'
-version: 0.1.0+1
+version: 0.1.1+2
 
 environment:
   sdk: ^3.14.4
@@ -47,3 +47,9 @@ flutter:
           weight: 500
         - asset: assets/fonts/Vazirmatn-Bold.ttf
           weight: 700
+    # Same Medium file as its own family so the editor's weight cards can
+    # select it through Quill's font attribute and persist it in documents.
+    - family: Vazirmatn-Medium
+      fonts:
+        - asset: assets/fonts/Vazirmatn-Medium.ttf
+          weight: 500
